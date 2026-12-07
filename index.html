@@ -1292,7 +1292,13 @@ function drawRuleCapsCanvas(c,left,colW,yBase,I,capDeltas,minHalfSpan){
   const capWidth=I(-totalDx);
   const inset=colW*ORN_RULE_INSET_FRAC;
   const fixedHalf=colW/2-inset;
-  const half=minHalfSpan?Math.min(colW/2,Math.max(fixedHalf,minHalfSpan+capWidth)):fixedHalf;
+  const desiredHalf=minHalfSpan?Math.max(fixedHalf,minHalfSpan+capWidth):fixedHalf;
+  // When even the full column width isn't enough room for the caps to
+  // clear a very long title, clamping to colW/2 used to draw the caps
+  // right on top of the title's outer letters instead of beyond them.
+  // Skip the ornament entirely in that case rather than overlap the text.
+  if(desiredHalf>colW/2)return;
+  const half=desiredHalf;
   const center=left+colW/2;
   const xL=center-half,xR=center+half;
   const yRule=yBase+I(ORN_RULE_DROP),yTop=yRule-I(totalDy);
@@ -1322,7 +1328,10 @@ function drawRuleCapsPDF(doc,left,colW,yBase,capDeltas,minHalfSpan){
   const capWidth=-totalDx;
   const inset=colW*ORN_RULE_INSET_FRAC;
   const fixedHalf=colW/2-inset;
-  const half=minHalfSpan?Math.min(colW/2,Math.max(fixedHalf,minHalfSpan+capWidth)):fixedHalf;
+  const desiredHalf=minHalfSpan?Math.max(fixedHalf,minHalfSpan+capWidth):fixedHalf;
+  // Same long-title guard as drawRuleCapsCanvas — see its comment.
+  if(desiredHalf>colW/2)return;
+  const half=desiredHalf;
   const center=left+colW/2;
   const xL=center-half,xR=center+half;
   const yRule=yBase+ORN_RULE_DROP,yTop=yRule-totalDy;
