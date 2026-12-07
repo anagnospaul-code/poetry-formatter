@@ -76,6 +76,28 @@ textarea,select,input[type=text]{width:100%;background:var(--bg);color:var(--fg)
   border:1px solid var(--line);border-radius:7px;padding:9px 11px;font:inherit;font-size:.92rem}
 textarea{min-height:260px;line-height:1.7;resize:vertical;font-size:.9rem}
 select,input[type=text]{font-size:.9rem}
+/* The poem-text box: line numbers down the left and a shaded stripe behind
+   every blank row, so a stray blank line pasted in by accident (common
+   when copying off the Neopoet page, where each line lands as its own
+   paragraph) stands out at a glance instead of having to be hunted for in
+   a wall of plain text. The textarea itself still holds the real,
+   plain-text value everything else reads — the gutter and the shading are
+   a read-only backdrop kept in sync underneath it, not a different editor.
+   Wrapping is off (one source line is always exactly one row) so that
+   sync is just a matter of matching scroll position, nothing fancier. */
+.bodyEditor{position:relative;border:1px solid var(--line);border-radius:7px;
+  background:var(--bg);overflow:hidden}
+.bodyEditor textarea{border:0;border-radius:0;background:transparent;position:relative;
+  z-index:2;padding-left:42px;white-space:pre;overflow-x:auto;overflow-y:auto}
+.bodyGutter,.bodyHighlight{position:absolute;top:0;bottom:0;left:0;right:0;
+  margin:1px;overflow:hidden;line-height:1.7;font:inherit;font-size:.9rem;white-space:pre}
+.bodyGutter{width:40px;right:auto;padding:9px 6px 9px 0;text-align:right;
+  color:var(--muted);background:var(--panel);border-right:1px solid var(--line);
+  z-index:1;user-select:none}
+.bodyGutter div{opacity:.75}
+.bodyHighlight{left:41px;padding:9px 11px;z-index:0;pointer-events:none;color:transparent}
+.bodyHighlight .blankline{display:block;margin:0 -4px;padding:0 4px;border-radius:3px;
+  background:color-mix(in srgb, var(--warn) 20%, transparent)}
 .row{display:flex;gap:11px;flex-wrap:wrap}
 .row>*{flex:1;min-width:130px}
 .fld{margin-bottom:12px}
@@ -207,7 +229,16 @@ code{background:var(--accent-soft);padding:1px 5px;border-radius:4px;font-size:.
             </div>
             <div class="fld"><label>Location (optional — shown under the byline, e.g. for the "Corner brackets" ornament)</label><input type="text" id="mLocation" list="mLocationList" placeholder="e.g. Massachusetts, United States" autocomplete="off"><datalist id="mLocationList"></datalist></div>
             <div class="fld"><label>Paste this one poem's text (copy it from the Neopoet page or the author's submission)</label>
-              <textarea id="mBody" spellcheck="false" style="min-height:140px"></textarea>
+              <div class="bodyEditor">
+                <div class="bodyGutter" id="mBodyGutter" aria-hidden="true"></div>
+                <div class="bodyHighlight" id="mBodyHighlight" aria-hidden="true"></div>
+                <textarea id="mBody" spellcheck="false" style="min-height:140px" oninput="renderBodyEditor()" onscroll="syncBodyEditorScroll()"></textarea>
+              </div>
+              <div class="hint" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <span>Blank rows are shaded, so a stray blank line between two verses — a common leftover from pasting off the Neopoet page — is easy to spot.</span>
+                <button type="button" class="ghost" id="tidyBlankBtn" onclick="tidyBlankLinesClick()" style="display:none;padding:4px 10px;font-size:.82rem">🧹 Remove accidental blank lines</button>
+              </div>
+              <div class="hint" id="mBodyTidyHint"></div>
             </div>
             <div class="btns">
               <button onclick="addManualPoem()">Add this poem to the book →</button>
@@ -596,6 +627,74 @@ function ensurePaneVisible(pane){
   if(pane==='pages'&&cols.classList.contains('only-fill'))setView('both');
   if(pane==='fill'&&cols.classList.contains('only-pages'))setView('both');
 }
+// ── Poem-text box: line numbers + blank-line shading ────────────────────
+// Rebuilds the gutter and the shading behind the textarea from its current
+// value. Called on every keystroke (oninput, below) and after anything
+// else sets $('mBody').value directly, since a programmatic value change
+// doesn't fire 'input' on its own.
+function renderBodyEditor(){
+  const ta=$('mBody'), gutter=$('mBodyGutter'), hl=$('mBodyHighlight');
+  if(!ta||!gutter||!hl)return;
+  const lines=ta.value.split('\n');
+  gutter.innerHTML=lines.map((_,i)=>`<div>${i+1}</div>`).join('');
+  hl.innerHTML=lines.map(l=>l.trim()?'<div>&nbsp;</div>':'<div class="blankline">&nbsp;</div>').join('');
+  syncBodyEditorScroll();
+  const btn=$('tidyBlankBtn');
+  if(btn)btn.style.display=findAccidentalBlankLines(ta.value)?'inline-block':'none';
+}
+function syncBodyEditorScroll(){
+  const ta=$('mBody'), gutter=$('mBodyGutter'), hl=$('mBodyHighlight');
+  if(!ta||!gutter||!hl)return;
+  gutter.scrollTop=ta.scrollTop;
+  hl.scrollTop=ta.scrollTop;
+}
+// Finds blank lines that look like a paste artifact rather than a real
+// stanza break: a lone blank line between two verses is completely normal
+// (that's exactly what separates stanzas), but when that same pattern —
+// verse, blank, verse, blank, verse — repeats three or more times in a
+// row, it's almost always every line having landed in its own paragraph
+// when the text was copied from somewhere, not three stanzas each one
+// line long. Only blank lines inside a run that long are ever touched;
+// an occasional single blank line between stanzas is left alone.
+function findAccidentalBlankLines(text){
+  const lines=text.replace(/\r\n?/g,'\n').split('\n');
+  const isBlank=i=>i<0||i>=lines.length||!lines[i].trim();
+  const candidates=[];
+  for(let i=1;i<lines.length-1;i++){
+    if(isBlank(i)&&!isBlank(i-1)&&!isBlank(i+1))candidates.push(i);
+  }
+  const toRemove=new Set();
+  let runStart=0;
+  for(let k=1;k<=candidates.length;k++){
+    const brokeRun=k===candidates.length||candidates[k]-candidates[k-1]!==2;
+    if(brokeRun){
+      if(k-runStart>=3)for(let m=runStart;m<k;m++)toRemove.add(candidates[m]);
+      runStart=k;
+    }
+  }
+  return toRemove.size?{lines,toRemove}:null;
+}
+let mBodyTidyUndo=null;
+function tidyBlankLinesClick(){
+  const ta=$('mBody');
+  const found=ta&&findAccidentalBlankLines(ta.value);
+  if(!found)return;
+  mBodyTidyUndo=ta.value;
+  ta.value=found.lines.filter((_,idx)=>!found.toRemove.has(idx)).join('\n');
+  renderBodyEditor();
+  const hint=$('mBodyTidyHint');
+  if(hint)hint.innerHTML=`<span class="status good" style="display:inline-flex;align-items:center;gap:6px">`+
+    `<span class="dot"></span>Removed ${found.toRemove.size} blank line${found.toRemove.size===1?'':'s'}.`+
+    ` <a href="#" onclick="undoTidyBlankLines();return false">Undo</a></span>`;
+}
+function undoTidyBlankLines(){
+  if(mBodyTidyUndo==null)return;
+  $('mBody').value=mBodyTidyUndo;
+  mBodyTidyUndo=null;
+  renderBodyEditor();
+  const hint=$('mBodyTidyHint');
+  if(hint)hint.innerHTML='';
+}
 function addManualPoem(){
   const title=$('mTitle').value.trim();
   const body=$('mBody').value;
@@ -619,6 +718,7 @@ function addManualPoem(){
   rememberAuthorLocation(authorName,$('mLocation').value);
   rememberAuthorUsername(authorName,authorUser);
   $('mTitle').value='';$('mAuthor').value='';$('mUsername').value='';$('mLocation').value='';$('mBody').value='';
+  renderBodyEditor();
   $('mTitle').focus();
   logActivity(`Added poem “${title}”${authorName?' — '+authorName:''}`);
   renderPreview();
@@ -3413,6 +3513,7 @@ function editManualPoem(i){
   $('mUsername').value=p.username||'';
   $('mLocation').value=p.location||'';
   $('mBody').value=(p.lines||[]).join('\n');
+  renderBodyEditor();
   renderPreview();
   $('mBody').focus();
 }
@@ -3731,6 +3832,7 @@ $('smArt')&&$('smArt').addEventListener('change',e=>{
 
 fillTrims();
 fillIsbnSelect();
+renderBodyEditor();
 loadState();
 (()=>{ let v='both'; try{v=localStorage.getItem(VIEW_MODE_KEY)||'both';}catch(e){} setView(v); })();
 autoAddNewReleaseForms();
