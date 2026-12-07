@@ -96,6 +96,24 @@ button:disabled{opacity:.5;cursor:default}
 .spread{display:flex;gap:10px;justify-content:center;max-width:100%}
 .page{background:#fff;box-shadow:0 3px 14px rgba(0,0,0,.18);position:relative;flex-shrink:0}
 .page canvas{display:block;width:100%;height:auto}
+/* The "edit this page's poem" overlay drawn on top of the canvas preview
+   — a small corner button on a page that already has its text, or (far
+   more usefully) a big hard-to-miss prompt filling the empty space when
+   a poem's text hasn't been added yet. See editPoemFromPreview(). */
+.pageEditBtn{position:absolute;cursor:pointer;font-family:inherit;z-index:2}
+.pageEditBtn:not(.pageEditBtn-empty){
+  top:2.5%;right:2.5%;padding:.4em .7em;font-size:.72rem;border-radius:6px;
+  background:rgba(255,255,255,.95);border:1px solid var(--line);color:var(--accent);
+  box-shadow:0 1px 5px rgba(0,0,0,.15);
+}
+.pageEditBtn:not(.pageEditBtn-empty):hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pageEditBtn-empty{
+  left:7%;right:7%;top:36%;bottom:8%;border-radius:10px;
+  border:2px dashed var(--accent);background:color-mix(in srgb, var(--accent) 7%, transparent);
+  color:var(--accent);font-size:1.05rem;font-weight:600;line-height:1.45;
+  display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;
+}
+.pageEditBtn-empty:hover{background:color-mix(in srgb, var(--accent) 15%, transparent)}
 .pagelabel{font-size:.74rem;color:var(--muted);text-align:center;margin-top:2px}
 .nav{display:flex;gap:9px;align-items:center;justify-content:center;flex-wrap:wrap}
 .nav button{padding:6px 13px;font-size:.86rem}
@@ -567,6 +585,16 @@ function setView(v){
   // width (see stagePreviewScale) — only known once this toggle's own
   // CSS has taken effect, so re-render now that it has.
   if(v!=='fill')renderPreview();
+}
+// Used when jumping between the form and the page preview (in either
+// direction) so the pane being jumped TO is actually on screen — only
+// forces a change when that pane is fully hidden ("only-fill"/"only-pages");
+// leaves "both" alone either way, since both panes are already visible.
+function ensurePaneVisible(pane){
+  const cols=$('mainCols');
+  if(!cols)return;
+  if(pane==='pages'&&cols.classList.contains('only-fill'))setView('both');
+  if(pane==='fill'&&cols.classList.contains('only-pages'))setView('both');
 }
 function addManualPoem(){
   const title=$('mTitle').value.trim();
@@ -1530,6 +1558,14 @@ function buildPages(entries,tw,th,fs,gutter,startRight,wantToc,ornament,dedicati
       const parts=wrapLine(ln,colW,fs);
       parts.forEach((s,k)=>flowed.push(k?'  '+s:s));
     });
+    // This poem's own position in the real manualPoems array (not just
+    // among poem-kind entries) — -1 when entries came from "paste a whole
+    // document" mode instead, where there's no manualPoems entry to jump
+    // back to. Lets the page preview offer a direct "edit this poem" link
+    // back to the entry that produced it, object identity rather than a
+    // position among (possibly filtered) entries, so it's right even when
+    // a book-section filter is narrowing what's shown.
+    const mpIdx=manualPoems.indexOf(p);
     let idx=0,first=true;
     while(idx<flowed.length||first){
       const avail=colH-(first?((p.author||p.username)?titleGapAuthor:titleGap):0);
@@ -1538,7 +1574,7 @@ function buildPages(entries,tw,th,fs,gutter,startRight,wantToc,ornament,dedicati
       if(flowed.length-idx-take===1&&take>2)take-=1;
       const slice=flowed.slice(idx,idx+take);
       pages.push({kind:'poem',title:first?p.title:p.title+' (cont.)',author:p.author,username:p.username,location:p.location,
-                  showTitle:first,lines:slice,poemIndex:pi,ornament:first?ornament:'none'});
+                  showTitle:first,lines:slice,poemIndex:pi,ornament:first?ornament:'none',mpIdx});
       idx+=take;first=false;
       if(take<=0)break;
     }
@@ -1861,7 +1897,24 @@ function renderPreview(){
     d.style.width=pageW;
     const cv=document.createElement('canvas');
     drawPage(cv,b.pages[i],i,b);
-    d.appendChild(cv);host.appendChild(d);
+    d.appendChild(cv);
+    // A direct way to fix a page right from the preview, instead of
+    // having to go find this exact poem in the list below: a big obvious
+    // prompt when the page is blank (no poem text on file yet), a small
+    // edit button otherwise. Only possible in "one poem at a time" mode,
+    // where every page still traces back to a single manualPoems entry.
+    const pg=b.pages[i];
+    if(inputMode==='one'&&pg.kind==='poem'&&pg.mpIdx>=0){
+      const empty=!pg.lines||!pg.lines.join('').trim();
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className=empty?'pageEditBtn pageEditBtn-empty':'pageEditBtn';
+      btn.title=empty?"Add this poem's text":"Edit this poem's details and text";
+      btn.textContent=empty?"✏️ Click here to add this poem's text":'✏️ Edit';
+      btn.onclick=()=>editPoemFromPreview(pg.mpIdx);
+      d.appendChild(btn);
+    }
+    host.appendChild(d);
   };
   const addSpacer=()=>{
     const d=document.createElement('div');d.className='page';
@@ -3313,6 +3366,7 @@ function jumpToPoem(i){
     return;
   }
   spreadAt=spreadStartFor(idx);
+  ensurePaneVisible('pages'); // in case only the fill-in form was showing
   renderPreview();
   const spread=$('spread');
   if(spread)spread.scrollIntoView({behavior:'smooth',block:'center'});
@@ -3361,6 +3415,19 @@ function editManualPoem(i){
   $('mBody').value=(p.lines||[]).join('\n');
   renderPreview();
   $('mBody').focus();
+}
+// Called from the little edit button drawn right on a page in the preview
+// — the fix for "I land on a poem's page and there's nothing there, but I
+// can't do anything about it from here". Reveals the fill-in form (in
+// case only the page preview was showing) and jumps straight to editing
+// that exact poem, so a blank or wrong page is one click from fixed
+// rather than a trip back to search for it in the list below.
+function editPoemFromPreview(mpIdx){
+  if(mpIdx==null||mpIdx<0||!manualPoems[mpIdx])return;
+  ensurePaneVisible('fill');
+  editManualPoem(mpIdx);
+  const card=$('mBody')&&$('mBody').closest('.card');
+  if(card)card.scrollIntoView({behavior:'smooth',block:'start'});
 }
 buildReleaseFormYearOptions();
 renderReleaseForms();
