@@ -44,6 +44,17 @@ h1{font-size:1.5rem;font-weight:400;letter-spacing:.01em;margin:0 0 3px}
 .sub{color:var(--muted);font-size:.92rem;margin-bottom:22px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:860px){.cols{grid-template-columns:1fr}}
+/* "Fill" vs "Pages" view toggle for the main two-up layout — on a laptop-
+   width screen, splitting the screen 50/50 between the entry form and the
+   page preview leaves the preview too small to read comfortably. These
+   let either side take the full width instead, with "Both" as the
+   original side-by-side layout. Only #mainCols respects this — the
+   unrelated social-image .cols further down always stays as it is. */
+#mainCols.only-fill{grid-template-columns:1fr}
+#mainCols.only-fill .pagesPane{display:none}
+#mainCols.only-pages{grid-template-columns:1fr}
+#mainCols.only-pages .fillPane{display:none}
+.viewToggle{max-width:460px;margin:0 0 16px}
 /* The poem-entry fields and the release-forms browser sit left/right of
    each other (fields left, submissions right) so neither needs scrolling
    to reach the other — but only once there's genuinely enough room for
@@ -149,8 +160,13 @@ code{background:var(--accent-soft);padding:1px 5px;border-radius:4px;font-size:.
   <div class="hint" id="backupReminder" style="display:none;color:var(--warn);font-weight:600;margin-top:6px"></div>
 </div>
 
-<div class="cols">
-  <div>
+<div class="tabs viewToggle" id="viewToggle">
+  <button type="button" class="tab" id="tabViewFill" onclick="setView('fill')">✍ Fill in poems</button>
+  <button type="button" class="tab" id="tabViewPages" onclick="setView('pages')">📖 Preview pages</button>
+  <button type="button" class="tab active" id="tabViewBoth" onclick="setView('both')">Both</button>
+</div>
+<div class="cols" id="mainCols">
+  <div class="fillPane">
     <div class="card">
       <h2>1 · The poems</h2>
       <div id="statusDash" class="hint" style="margin:0 0 10px"></div>
@@ -380,7 +396,7 @@ code{background:var(--accent-soft);padding:1px 5px;border-radius:4px;font-size:.
     </div>
   </div>
 
-  <div>
+  <div class="pagesPane">
     <div class="stage">
       <div class="spread" id="spread"></div>
       <div class="nav">
@@ -532,6 +548,25 @@ function setMode(m){
   $('modeAll').style.display=m==='all'?'block':'none';
   $('bookFilterRow').style.display=m==='one'?'block':'none';
   renderPreview();
+}
+// ── Fill / Pages view toggle ────────────────────────────────────────────
+// Side-by-side is fine on a wide monitor, but on a laptop screen it leaves
+// the page preview too small to actually read the formatting. Remembered
+// across visits the same way inputMode and the other settings are.
+const VIEW_MODE_KEY='poetryFormatterViewMode_v1';
+function setView(v){
+  const cols=$('mainCols');
+  if(!cols)return;
+  cols.classList.toggle('only-fill',v==='fill');
+  cols.classList.toggle('only-pages',v==='pages');
+  $('tabViewFill').classList.toggle('active',v==='fill');
+  $('tabViewPages').classList.toggle('active',v==='pages');
+  $('tabViewBoth').classList.toggle('active',v==='both');
+  try{localStorage.setItem(VIEW_MODE_KEY,v);}catch(e){}
+  // The preview canvas sizes itself off its container's actual pixel
+  // width (see stagePreviewScale) — only known once this toggle's own
+  // CSS has taken effect, so re-render now that it has.
+  if(v!=='fill')renderPreview();
 }
 function addManualPoem(){
   const title=$('mTitle').value.trim();
@@ -3571,6 +3606,7 @@ $('smArt')&&$('smArt').addEventListener('change',e=>{
 fillTrims();
 fillIsbnSelect();
 loadState();
+(()=>{ let v='both'; try{v=localStorage.getItem(VIEW_MODE_KEY)||'both';}catch(e){} setView(v); })();
 autoAddNewReleaseForms();
 renderActivityLog();
 renderUndoHistory();
