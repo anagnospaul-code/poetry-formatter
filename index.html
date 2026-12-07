@@ -1309,6 +1309,15 @@ const CORNER_CAPS={
   wave:[[-5/72,6/72],[5/72,5/72],[-5/72,6/72]],
   pennant:[[-18/72,9/72]],
 };
+// How far a corner-cap motif reaches in from its anchor before the
+// straight rule begins, in inches — the same quantity drawRuleCapsCanvas/
+// PDF compute internally as "capWidth", exposed here so a title can be
+// test-fit against it before anything is actually drawn.
+function ornamentCapReachIn(capDeltas){
+  let totalDx=0;
+  capDeltas.forEach(([dx])=>{totalDx+=dx;});
+  return -totalDx;
+}
 function drawRuleCapsCanvas(c,left,colW,yBase,I,capDeltas,minHalfSpan){
   // left/colW/yBase arrive already pixel-scaled (the canvas caller's own
   // coordinate space) — only the ornament's own inch constants need I().
@@ -1673,24 +1682,52 @@ function drawPage(cv,page,idx,b){
       // matter which ornament is chosen; only the little mark under the
       // title changes, so switching ornaments never reflows the page.
       c.textAlign='center';
-      c.font=`${I(b.fs*1.32/72)}px ${fam}`;
       const upTitle=(page.title||'').toUpperCase();
-      c.fillText(upTitle,left+colW/2,y);
       // "sectionbox" is the real book's full-frame divider treatment — it
       // only makes sense around a section title, never repeated under
       // every single poem, so poem titles fall back to the plain brackets
       // corner style. Every other ornament choice is just a different
       // corner-cap shape on the same rule, so it fits the same gap.
       const orn=page.ornament==='sectionbox'?'brackets':page.ornament;
+      c.font=`${I(b.fs*1.32/72)}px ${fam}`;
+      let titleLines=[upTitle];
       if(orn&&orn!=='none'){
         // A long title can render wider than the ornament's usual fixed
         // span, which would otherwise draw the corner brackets right over
-        // its outer letters. Widen the span to clear the title itself
-        // (plus a small gap) whenever that's bigger than the usual span.
-        const titleHalfW=c.measureText(upTitle).width/2;
-        drawRuleCapsCanvas(c,left,colW,y,I,CORNER_CAPS[orn]||ORN_CAP_DELTAS,titleHalfW+I(.12));
+        // its outer letters. Rather than let that happen (or simply drop
+        // the ornament, which then looks inconsistent with every other
+        // poem's page), wrap just this title onto two lines — split at
+        // whichever space leaves the longer of the two lines as short as
+        // possible — so the ornament clears it at its usual size. Most
+        // titles never reach this at all; it only kicks in for the rare
+        // one long enough to need it.
+        const capWidth=I(ornamentCapReachIn(CORNER_CAPS[orn]||ORN_CAP_DELTAS));
+        const inset=colW*ORN_RULE_INSET_FRAC,fixedHalf=colW/2-inset;
+        const clears=w=>Math.max(fixedHalf,w/2+I(.12)+capWidth)<=colW/2;
+        if(!clears(c.measureText(upTitle).width)){
+          const words=upTitle.split(' ');
+          if(words.length>1){
+            let best=null;
+            for(let i=1;i<words.length;i++){
+              const l1=words.slice(0,i).join(' '),l2=words.slice(i).join(' ');
+              const w=Math.max(c.measureText(l1).width,c.measureText(l2).width);
+              if(!best||w<best.w)best={l1,l2,w};
+            }
+            titleLines=[best.l1,best.l2];
+          }
+        }
       }
-      y+=I(b.fs*1.9/72);
+      const titleLead=I(b.fs*1.6/72);
+      titleLines.forEach((ln,i)=>c.fillText(ln,left+colW/2,y+i*titleLead));
+      const titleLastY=y+(titleLines.length-1)*titleLead;
+      if(orn&&orn!=='none'){
+        // If even two lines still doesn't leave room (an extremely long
+        // single word, say), drawRuleCapsCanvas's own guard drops the
+        // ornament rather than draw it over the text — see its comment.
+        const widest=Math.max(...titleLines.map(l=>c.measureText(l).width));
+        drawRuleCapsCanvas(c,left,colW,titleLastY,I,CORNER_CAPS[orn]||ORN_CAP_DELTAS,widest/2+I(.12));
+      }
+      y=titleLastY+I(b.fs*1.9/72);
       if(page.author||page.username){
         c.font=`${I(b.fs*.86/72)}px ${fam}`;c.fillStyle='#555';
         c.fillText(anthologyByline(page.author,page.username),left+colW/2,y);
@@ -2284,17 +2321,39 @@ async function buildPDF(){
         // which ornament is chosen; only the mark under the title changes.
         doc.setFont(fontName,'bold');doc.setFontSize(b.fs*1.32);
         const upTitle=(page.title||'').toUpperCase();
-        doc.text(upTitle,left+colW/2,y,{align:'center',maxWidth:colW});
         // "sectionbox" only makes sense around a section title, so poem
         // titles fall back to the plain brackets corner style. Every other
         // choice is just a different corner-cap shape on the same rule.
         const orn=page.ornament==='sectionbox'?'brackets':page.ornament;
+        let titleLines=[upTitle];
         if(orn&&orn!=='none'){
-          // Same long-title fix as the canvas preview — see its comment.
-          const titleHalfWIn=doc.getTextWidth(upTitle)/2;
-          drawRuleCapsPDF(doc,left,colW,y,CORNER_CAPS[orn]||ORN_CAP_DELTAS,titleHalfWIn+.12);
+          // Same long-title wrap as the canvas preview — see its comment.
+          const capWidth=ornamentCapReachIn(CORNER_CAPS[orn]||ORN_CAP_DELTAS);
+          const inset=colW*ORN_RULE_INSET_FRAC,fixedHalf=colW/2-inset;
+          const clears=w=>Math.max(fixedHalf,w/2+.12+capWidth)<=colW/2;
+          if(!clears(doc.getTextWidth(upTitle))){
+            const words=upTitle.split(' ');
+            if(words.length>1){
+              let best=null;
+              for(let i=1;i<words.length;i++){
+                const l1=words.slice(0,i).join(' '),l2=words.slice(i).join(' ');
+                const w=Math.max(doc.getTextWidth(l1),doc.getTextWidth(l2));
+                if(!best||w<best.w)best={l1,l2,w};
+              }
+              titleLines=[best.l1,best.l2];
+            }
+          }
         }
-        y+=b.fs*1.9/72;
+        const titleLead=b.fs*1.6/72;
+        titleLines.forEach((ln,i)=>doc.text(ln,left+colW/2,y+i*titleLead,{align:'center',maxWidth:colW}));
+        const titleLastY=y+(titleLines.length-1)*titleLead;
+        if(orn&&orn!=='none'){
+          // If even two lines still doesn't leave room, drawRuleCapsPDF's
+          // own guard drops the ornament rather than draw it over the text.
+          const widest=Math.max(...titleLines.map(l=>doc.getTextWidth(l)));
+          drawRuleCapsPDF(doc,left,colW,titleLastY,CORNER_CAPS[orn]||ORN_CAP_DELTAS,widest/2+.12);
+        }
+        y=titleLastY+b.fs*1.9/72;
         if(page.author||page.username){
           doc.setFont(fontName,'normal');doc.setFontSize(b.fs*.86);
           doc.setTextColor(85,85,85);
