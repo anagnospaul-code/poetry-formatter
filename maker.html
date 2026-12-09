@@ -178,6 +178,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 .fitem:hover{background:#EAF6EF}.fitem em{font-style:normal;font-size:11px;color:#15803d;margin-left:4px}
 .presult:hover{background:#EAF6EF;border-color:#b8dfc7}
 .presult b{font-size:13.5px}.presult span{display:block;font-size:12px;color:#666}
+.twice{flex:none;font:700 10px Inter,sans-serif;color:#fff;background:#c0392b;border-radius:4px;padding:2px 5px;margin:0 4px}
 .oi .nexttag{font:700 10px Inter,sans-serif;background:#15803d;color:#fff;border-radius:4px;padding:2px 6px;letter-spacing:.04em}
 .oi.isnext{background:#EAF6EF;border-color:#b8dfc7}
 .page.pastehere .pa .pbody{outline:3px dashed #15803d;outline-offset:6px;min-height:1in}
@@ -337,6 +338,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
       <div class="grp" style="min-width:230px">
         <label class="chk"><input type="checkbox" id="oToc" onchange="setOpt('toc',this.checked)">Contents page</label>
         <label class="chk"><input type="checkbox" id="oRight" onchange="setOpt('startRight',this.checked)">Start each poem on a right-hand page</label>
+        <label class="chk"><input type="checkbox" id="oFacing" onchange="setOpt('facing',this.checked)">Two-page poems open on facing pages (no page turn in the middle)</label>
         <label class="chk"><input type="checkbox" id="oNums" onchange="setOpt('nums',this.checked)">Page numbers</label>
         <label class="chk"><input type="checkbox" id="oHeads" onchange="setOpt('headers',this.checked)">Book &amp; section name at the top</label>
       </div>
@@ -381,7 +383,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
 <script>
 'use strict';
-const APP_VERSION='Dec 9 · knows what is in the book';
+const APP_VERSION='Dec 9 · facing pages';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -618,29 +620,48 @@ function buildPages(g){
     if(pages.length%2)pages.push({kind:'blank'});
   }
   let section='';
-  book.items.forEach(it=>{
-    if(it.kind==='section'){
-      section=it.title;
-      if(pages.length%2===1)pages.push({kind:'blank'}); // sections always open on a right-hand page
-      pages.push({kind:'section',id:it.id,title:it.title});
-      if(o.startRight)pages.push({kind:'blank'});
-      return;
-    }
-    if(o.startRight&&pages.length%2===1)pages.push({kind:'blank'});
+  // split one poem into its pages
+  const split=it=>{
+    if(!hasText(it))return [{kind:'poem',id:it.id,first:true,from:0,to:it.lines.length,empty:true}];
     const rows=(it.lines.length?it.lines:['']).map(l=>({l,r:rowsFor(l,g)}));
     const headRows=Math.ceil((headerHeightIn(it,g)-1e-6)/g.lead);
-    let i=0, first=true;
-    if(!hasText(it)){pages.push({kind:'poem',id:it.id,section,first:true,from:0,to:it.lines.length,empty:true});return;}
+    const out=[];let i=0, first=true;
     while(i<rows.length){
       let room=rowsPerPage-(first?headRows:0), used=0, j=i;
       while(j<rows.length&&used+rows[j].r<=room){used+=rows[j].r;j++;}
       if(j===i)j=i+1; // a single enormous line: let it run
       // don't leave one lonely line for the next page
       if(j===rows.length-1&&j-i>2&&rows[j].r===1)j--;
-      pages.push({kind:'poem',id:it.id,section,first,from:i,to:j});
+      out.push({kind:'poem',id:it.id,first,from:i,to:j});
       i=j;first=false;
     }
-  });
+    return out;
+  };
+  const items=book.items.slice(), done=new Set();
+  const place=(it,pp)=>{pp.forEach(p=>pages.push({...p,section}));done.add(it.id);};
+  for(let k=0;k<items.length;k++){
+    const it=items[k];if(done.has(it.id))continue;
+    if(it.kind==='section'){
+      section=it.title;
+      if(pages.length%2===1)pages.push({kind:'blank'}); // sections always open on a right-hand page
+      pages.push({kind:'section',id:it.id,title:it.title});
+      if(o.startRight)pages.push({kind:'blank'});
+      done.add(it.id);continue;
+    }
+    if(o.startRight&&pages.length%2===1)pages.push({kind:'blank'});
+    const pp=split(it);
+    // a poem on two pages should open on a left page, so both halves face each other.
+    // Bring the next one-page poem forward to fill the right page instead of leaving it blank.
+    if(o.facing!==false&&!o.startRight&&pp.length===2&&pages.length%2===0){
+      let filled=false;
+      for(let q=k+1;q<items.length&&items[q].kind!=='section';q++){
+        const nx=items[q];if(done.has(nx.id))continue;
+        const np=split(nx);if(np.length===1){place(nx,np);filled=true;break;}
+      }
+      if(!filled)pages.push({kind:'blank'});
+    }
+    place(it,pp);
+  }
   while(pages.length<KDP_MIN_PAGES)pages.push({kind:'blank'});
   if(pages.length%2)pages.push({kind:'blank'});
   if(tocCaps.length){
@@ -764,9 +785,10 @@ function renderOutline(){
   const el=$('olist');let h='';let sec=null;
   const counts={};let cur=null;
   book.items.forEach(it=>{if(it.kind==='section')cur=it.id;else counts[cur]=(counts[cur]||0)+1;});
+  const dm=dupOf();
   book.items.forEach((it,i)=>{
     if(it.kind==='section'){h+=`<div class="oi sec ${it.id===selId?'sel':''}" draggable="true" data-id="${it.id}"><span class="t">${esc(it.title)}</span><span class="a">${counts[it.id]||0}</span></div>`;}
-    else{const st=statusOf(it),nx=it.id===targetId();h+=`<div class="oi ${it.id===selId?'sel':''} ${nx?'isnext':''}" draggable="true" data-id="${it.id}" title="${esc(it.title)}"><span class="dot ${st}"></span><span class="t">${esc(it.title)}</span>${nx?'<span class="nexttag">NEXT</span>':`<span class="a">${esc(shortName(it.author||it.username))}</span>`}</div>`;}
+    else{const st=statusOf(it),nx=it.id===targetId();h+=`<div class="oi ${it.id===selId?'sel':''} ${nx?'isnext':''}" draggable="true" data-id="${it.id}" title="${esc(it.title)}"><span class="dot ${st}"></span><span class="t">${esc(it.title)}</span>${dm.has(it.id)?'<span class="twice">TWICE</span>':''}${nx?'<span class="nexttag">NEXT</span>':`<span class="a">${esc(shortName(it.author||it.username))}</span>`}</div>`;}
   });
   if(!book.items.length)h='<div style="padding:12px;font-size:13px;color:#666;line-height:1.5">No poems yet. Click <b>New poem</b>, or use <b>Add poems</b> to bring them in from release forms or Word files.</div>';
   el.innerHTML=h;
@@ -799,6 +821,7 @@ function renderSide(){
   const past=backlogMatch(it);
   const oneName=it.author&&!/\s/.test(it.author.trim());
   el.innerHTML=`<div class="hd">THIS POEM</div>
+    ${(()=>{const d=dupOf().get(it.id);return d?`<div class="pill bad"><div><b>This poem is in the book ${d.length+1} times.</b> Also on page ${d.map(id=>`<button class="btn" style="min-height:26px;padding:1px 8px;font-size:12px;margin:2px 2px 0 0" onclick="select('${id}',true)">${pageNo(id)}</button>`).join(' ')}<br>Keep one, and click Remove on the extra copy.</div></div>`:'';})()}
     ${!hasText(it)?`<div class="pill bad">The poem text is missing. Click on the page and type or paste it.</div>`:''}
     ${book.kind==='anthology'&&FORMS&&FORMS.length?(f?`<div class="pill good"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.2" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div>Release form signed ${fmtDate(f.date_agreed)}${f.location&&!it.location?`<br><button class="btn" style="min-height:28px;padding:2px 8px;margin-top:6px;font-size:12px" onclick="fillFromForm('${it.id}')">Use details from the form</button>`:''}</div></div>`
       :`<div class="pill warn">No signed release form found for this poem. Check the title and poet's name match the form.</div>`):''}
@@ -827,7 +850,7 @@ function syncDesignFields(){
   const set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v;};
   set('dTitle',book.title);set('dAuthor',book.author);set('dYear',book.year);set('dIsbn',book.isbn);set('dDed',book.dedication);
   set('dTrim',book.trim);set('dFace',book.face);set('dSize',String(book.fs));
-  $('oToc').checked=book.opts.toc;$('oRight').checked=book.opts.startRight;$('oNums').checked=book.opts.nums;$('oHeads').checked=book.opts.headers;set('dOrn',book.ornament);
+  $('oToc').checked=book.opts.toc;$('oRight').checked=book.opts.startRight;$('oFacing').checked=book.opts.facing!==false;$('oNums').checked=book.opts.nums;$('oHeads').checked=book.opts.headers;set('dOrn',book.ornament);
 }
 function setTab(t){
   curTab=t;
@@ -1468,6 +1491,19 @@ async function addWordFiles(files){
 }
 
 // ── Check ───────────────────────────────────────────────────────────────
+function firstLines(p){return norm((p.lines||[]).filter(l=>String(l).trim()).slice(0,2).join(' ').replace(/<[^>]+>/g,''));}
+function dupOf(){
+  const poems=book.items.filter(x=>x.kind==='poem'),m=new Map();
+  for(let i=0;i<poems.length;i++)for(let j=i+1;j<poems.length;j++){
+    const a=poems[i],b=poems[j];
+    const same=(a.formKey&&a.formKey===b.formKey)||
+      (titleClose(a.title,b.title)&&!/^untitled poem$/i.test(norm(a.title))&&poetMatch(a,b))||
+      (firstLines(a).length>15&&firstLines(a)===firstLines(b));
+    if(same){(m.get(a.id)||m.set(a.id,[]).get(a.id)).push(b.id);(m.get(b.id)||m.set(b.id,[]).get(b.id)).push(a.id);}
+  }
+  return m;
+}
+function pageNo(id){return PAGES.findIndex(p=>p.id===id)+1;}
 function issues(){
   const out=[];const poems=book.items.filter(x=>x.kind==='poem');
   const missing=poems.filter(p=>!hasText(p));
@@ -1478,8 +1514,8 @@ function issues(){
   const noName=poems.filter(p=>!p.author&&!p.username);if(noName.length&&book.kind==='anthology')out.push({level:'y',text:`${noName.length} poem${noName.length>1?'s have':' has'} no poet's name.`,ids:noName.map(p=>p.id)});
   const oneName=poems.filter(p=>p.author&&!/\s/.test(p.author.trim()));if(oneName.length&&book.kind==='anthology')out.push({level:'y',text:`${oneName.length} poet${oneName.length>1?'s have':' has'} only one name. You may want to ask for their full name.`,ids:oneName.map(p=>p.id)});
   const noLoc=poems.filter(p=>!p.location);if(noLoc.length&&book.kind==='anthology')out.push({level:'y',text:`${noLoc.length} poem${noLoc.length>1?'s are':' is'} missing where the poet lives.`,ids:noLoc.map(p=>p.id)});
-  const seen=new Map(),dups=[];poems.forEach(p=>{const k=norm(p.title)+'|'+norm(p.author||p.username);if(seen.has(k))dups.push(p.id,seen.get(k));else seen.set(k,p.id);});
-  if(dups.length)out.push({level:'y',text:'The same poem appears more than once.',ids:[...new Set(dups)]});
+  const dm=dupOf();
+  if(dm.size)out.push({level:'r',text:`${dm.size} poems are in the book twice (or more). Remove the extra copies.`,ids:[...dm.keys()]});
   const past=poems.filter(p=>backlogMatch(p));if(past.length)out.push({level:'y',text:`${past.length} poem${past.length>1?'s look':' looks'} like ${past.length>1?'they were':'it was'} already printed in a past anthology.`,ids:past.map(p=>p.id)});
   const multi=poems.filter(p=>PAGES.filter(x=>x.id===p.id).length>1);
   if(multi.length)out.push({level:'i',text:`${multi.length} long poem${multi.length>1?'s run':' runs'} onto a second page. That's fine, just so you know.`,ids:multi.map(p=>p.id)});
