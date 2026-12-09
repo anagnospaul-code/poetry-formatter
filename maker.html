@@ -339,6 +339,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
 <script>
 'use strict';
+const APP_VERSION='Dec 8 · paste fix 2';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -769,7 +770,7 @@ function renderStatus(){
   const iss=issues();
   const blocking=iss.filter(x=>x.level==='r').length;
   $('statusbar').innerHTML=`<span>${PAGES.length} pages</span><span>${poems.length} poem${poems.length===1?'':'s'} · ${(n=>n+' section'+(n===1?'':'s'))(book.items.filter(x=>x.kind==='section').length)}</span><span>${book.trim.replace('x',' × ')} in paperback</span>
-    <span class="${blocking?'no':'ok'}">${blocking?blocking+' thing'+(blocking>1?'s':'')+' to fix before printing':'Meets Amazon’s print rules ✓'}</span><div style="flex:1"></div><span>Zoom ${Math.round(zoom*100)}%</span>`;
+    <span class="${blocking?'no':'ok'}">${blocking?blocking+' thing'+(blocking>1?'s':'')+' to fix before printing':'Meets Amazon’s print rules ✓'}</span><div style="flex:1"></div><span>Zoom ${Math.round(zoom*100)}%</span><span style="color:#999">Version ${APP_VERSION}</span>`;
   $('zoomLbl').textContent=Math.round(zoom*100)+'%';
   $('alLeft').classList.toggle('on',!!selItem()&&selItem().align!=='center');
   $('alCenter').classList.toggle('on',!!selItem()&&selItem().align==='center');
@@ -1481,6 +1482,7 @@ async function showStart(){
 }
 
 window.addEventListener('beforeunload',e=>{if(book&&!savedToFile){autosave();}});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});});}
 (async function init(){
   await loadFonts();
   await showStart();
