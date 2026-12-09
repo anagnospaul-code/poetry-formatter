@@ -892,15 +892,44 @@ document.addEventListener('paste',e=>{
   if(!ce)return;
   e.preventDefault();
   const html=e.clipboardData.getData('text/html'), txt=e.clipboardData.getData('text/plain');
-  if(ce.classList.contains('pbody')&&html){
-    const lines=htmlToLines(html);
-    document.execCommand('insertHTML',false,lines.map((l,i)=>i?'<div class="ln">'+l+'</div>':l).join(''));
-  }else{
-    const t=ce.classList.contains('pbody')?txt:txt.replace(/\s*\n\s*/g,' ');
-    if(ce.classList.contains('pbody')){const ls=t.replace(/\r\n?/g,'\n').split('\n');document.execCommand('insertHTML',false,ls.map((l,i)=>i?'<div class="ln">'+esc(l)+'</div>':esc(l)).join(''));}
-    else document.execCommand('insertText',false,t);
-  }
+  if(!ce.classList.contains('pbody')){document.execCommand('insertText',false,(txt||'').replace(/\s*\n\s*/g,' '));return;}
+  pastePoemLines(ce,clipboardToLines(html,txt));
 });
+// Put pasted lines into the poem at the cursor, one real line each
+function pastePoemLines(ce,pasted){
+  if(!pasted.length)return;
+  const sel=getSelection();
+  let r=sel.rangeCount?sel.getRangeAt(0):null;
+  if(!r||!ce.contains(r.startContainer)){r=document.createRange();r.selectNodeContents(ce);r.collapse(false);}
+  r.deleteContents();
+  // which top-level line holds the cursor
+  let node=r.startContainer, idx;
+  if(node===ce){idx=r.startOffset;node=null;}
+  else{while(node.parentNode!==ce)node=node.parentNode;idx=[...ce.childNodes].indexOf(node);}
+  const kids=[...ce.childNodes];
+  const before=parseLines(kids.slice(0,idx).map(n=>n.nodeType===1?n.outerHTML:esc(n.nodeValue)).join(''));
+  const afterNodes=node?kids.slice(idx+1):kids.slice(idx);
+  const after=parseLines(afterNodes.map(n=>n.nodeType===1?n.outerHTML:esc(n.nodeValue)).join(''));
+  let head='',tail='';
+  if(node){
+    const r1=document.createRange();r1.setStart(node,0);r1.setEnd(r.startContainer,r.startOffset);
+    const r2=document.createRange();r2.setStart(r.startContainer,r.startOffset);r2.setEnd(node,node.nodeType===3?node.length:node.childNodes.length);
+    const h=f=>{const d=document.createElement('div');d.appendChild(f);return d.innerHTML;};
+    head=cleanLine(h(r1.cloneContents()));tail=cleanLine(h(r2.cloneContents()));
+  }
+  const mid=pasted.slice();
+  mid[0]=head+mid[0];
+  const caretLine=before.length+mid.length-1;
+  const lastText=mid[mid.length-1];
+  mid[mid.length-1]=lastText+'<span id="pcaret"></span>'+tail;
+  let lines=[...before,...mid,...after];
+  // an empty poem: the pasted poem simply becomes the poem
+  if(!lines.some((l,i)=>i!==caretLine&&lineText(l).trim())&&!lineText(head+tail).trim())lines=mid;
+  ce.innerHTML=lines.map(l=>`<div class="ln">${l}</div>`).join('');
+  const m=ce.querySelector('#pcaret');
+  if(m){const rr=document.createRange();rr.setStartBefore(m);rr.collapse(true);m.remove();sel.removeAllRanges();sel.addRange(rr);}
+  showOverflow(ce);
+}
 function placeCaretEnd(el){const r=document.createRange();r.selectNodeContents(el);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);}
 function showOverflow(ce){
   const pg=ce.closest('.page');if(!pg)return;
@@ -911,39 +940,80 @@ function showOverflow(ce){
   if(over){pg.style.overflow='visible';if(!m){m=document.createElement('div');m.className='overflowmark';m.innerHTML='<span>next page starts here</span>';pg.appendChild(m);}m.style.top=(TOPM+LAYOUT.colH)+'in';}
   else if(m)m.remove();
 }
-// turn a poem body back into lines
-function bodyToLines(ce){
-  const out=[];let cur='';let open=false;
-  const flush=()=>{out.push(cleanLine(cur));cur='';};
-  ce.childNodes.forEach(n=>{
-    if(n.nodeType===1&&/^(DIV|P)$/.test(n.tagName)){
-      if(open){flush();open=false;}
-      // a div may itself contain <br>s
-      const parts=n.innerHTML.split(/<br\s*\/?>/i);
-      parts.forEach((p,k)=>{if(k===parts.length-1&&parts.length>1&&!p.replace(/<[^>]+>/g,'').length&&n.innerHTML.match(/<br\s*\/?>$/i))return;out.push(cleanLine(p));});
-    }else if(n.nodeType===1&&n.tagName==='BR'){out.push(cleanLine(cur));cur='';open=false;}
-    else{cur+=n.nodeType===3?esc(n.nodeValue):n.outerHTML;open=true;}
-  });
-  if(open)flush();
+// Turn poem HTML into lines. Every block (p, div, li…) and every <br> ends a line,
+// however deeply nested, so lines can never get glued together.
+// stanzas=true: when paragraphs hold several <br> lines each, a paragraph break is a stanza break.
+const BLOCK=/^(P|DIV|LI|H[1-6]|BLOCKQUOTE|TR|PRE|SECTION|ARTICLE|UL|OL|TABLE|TBODY|DD|DT|FIGURE)$/;
+function parseLines(html,stanzas){
+  const doc=new DOMParser().parseFromString('<body>'+String(html||'')+'</body>','text/html');
+  doc.querySelectorAll('style,script,meta,title,head,link,xml').forEach(x=>x.remove());
+  const out=[];let cur=null;let leafParas=[];
+  const flush=()=>{if(cur!==null){out.push(cur);cur=null;}};
+  const isPre=el=>el.tagName==='PRE'||/white-space\s*:\s*pre/.test(el.getAttribute('style')||'');
+  function text(t,pre){
+    if(pre){t.replace(/\r\n?/g,'\n').split('\n').forEach((part,i)=>{if(i){if(cur===null)out.push('');else flush();}if(part){cur=(cur||'')+esc(part.replace(/ /g,' '));}});return;}
+    t=t.replace(/[\t\r\n ]+/g,' ');
+    if(cur===null){t=t.replace(/^ +/,'');if(!t.replace(/ /g,'').trim()&&!/ /.test(t))return;}
+    cur=(cur||'')+esc(t.replace(/ /g,' '));
+  }
+  function walk(n,pre){
+    n.childNodes.forEach(c=>{
+      if(c.nodeType===3){text(c.nodeValue,pre);return;}
+      if(c.nodeType!==1)return;
+      const t=c.tagName;
+      if(t==='BR'){if(cur===null)out.push('');else flush();return;}
+      if(BLOCK.test(t)){
+        flush();const start=out.length;const hasBr=!!c.querySelector('br'),leaf=!c.querySelector('p,div,li,h1,h2,h3,h4,h5,h6,blockquote,tr');
+        walk(c,pre||isPre(c));flush();
+        if(out.length===start)out.push('');            // an empty paragraph is a blank line
+        // a paragraph only counts as a stanza when its <br>s really split it into 2+ lines of words
+        if(leaf)leafParas.push({end:out.length,hasBr:hasBr&&out.slice(start).filter(l=>l.replace(/<[^>]+>|&nbsp;|\s/g,'')).length>=2});
+        return;
+      }
+      // inline: keep bold / italic / underline
+      const st=c.getAttribute('style')||'';
+      let tag=null;
+      if(t==='B'||t==='STRONG'||/font-weight:\s*(bold|[6-9]00)/.test(st))tag='b';
+      if(t==='I'||t==='EM'||/font-style:\s*italic/.test(st))tag='i';
+      if(t==='U'||/text-decoration[^;]*underline/.test(st))tag='u';
+      if(tag){cur=(cur||'')+'<'+tag+'>';walk(c,pre||isPre(c));cur=(cur||'')+'</'+tag+'>';}
+      else walk(c,pre||isPre(c));
+    });
+  }
+  walk(doc.body,false);flush();
+  let lines=out.map(l=>cleanLine(l).replace(/(\s|&nbsp;)+$/,''));
+  // paragraphs that each hold several lines (with <br>) are stanzas: put a blank line between them
+  if(stanzas&&leafParas.filter(p=>p.hasBr).length&&leafParas.length>1){
+    const ends=new Set(leafParas.slice(0,-1).map(p=>p.end));const res=[];
+    lines.forEach((l,i)=>{res.push(l);if(ends.has(i+1)&&lineText(l).trim()&&lines[i+1]!==undefined&&lineText(lines[i+1]).trim())res.push('');});
+    lines=res;
+  }
+  return lines.map(l=>lineText(l).trim()?l:'');
+}
+function bodyToLines(ce){return parseLines(ce.innerHTML,false);}
+// What came off the clipboard → clean poem lines
+function clipboardToLines(html,txt){
+  const plain=String(txt||'').replace(/\r\n?/g,'\n').replace(/ /g,' ').split('\n').map(l=>esc(l.replace(/\s+$/,'')));
+  let lines=plain;
+  if(html&&html.trim()){
+    const h=parseLines(html,true);
+    const words=a=>a.map(l=>lineText(l).replace(/\s+/g,' ').trim()).filter(Boolean).join('\n');
+    // trust the formatted version only when it has the same lines as the plain text
+    if(!txt||words(h)===words(plain))lines=h;
+  }
+  return tidyBlankLines(lines);
+}
+function tidyBlankLines(lines){
+  let a=trimLines(lines.map(l=>lineText(l).trim()?l:''));
+  const filled=a.filter(l=>l).length;
+  // "double-spaced" pastes (a blank line after every line): remove one blank from every gap
+  let gaps=[],g=0,seen=false;a.forEach(l=>{if(l){if(seen)gaps.push(g);g=0;seen=true;}else g++;});
+  if(filled>=3&&gaps.length&&gaps.every(x=>x>=1)){const res=[];let run=0;a.forEach(l=>{if(!l){run++;return;}if(res.length&&run>1)for(let k=0;k<run-1;k++)res.push('');res.push(l);run=0;});a=res;}
+  // never more than one blank line in a row
+  const out=[];a.forEach(l=>{if(!l&&out.length&&!out[out.length-1])return;out.push(l);});
   return out;
 }
-function htmlToLines(html){
-  const d=document.createElement('div');d.innerHTML=html.replace(/<!--[\s\S]*?-->/g,'');
-  d.querySelectorAll('style,script,meta,title,head').forEach(x=>x.remove());
-  // flatten block elements and <br> into line breaks, keeping b/i/u inside lines
-  const lines=[];let cur='';
-  (function walk(n){n.childNodes.forEach(c=>{
-    if(c.nodeType===3){cur+=esc(c.nodeValue.replace(/\s*\n\s*/g,' '));return;}
-    if(c.nodeType!==1)return;
-    const t=c.tagName;
-    if(t==='BR'){lines.push(cur);cur='';return;}
-    if(/^(P|DIV|LI|H[1-6]|TR)$/.test(t)){if(cur){lines.push(cur);cur='';}walk(c);lines.push(cur);cur='';return;}
-    const open=c.cloneNode(false);open.innerHTML='\u0001';const [a,b]=open.outerHTML.split('\u0001');
-    cur+=a;walk(c);cur+=b;
-  });})(d);
-  if(cur)lines.push(cur);
-  return lines.map(cleanLine);
-}
+function htmlToLines(html){return clipboardToLines(html,'');}
 function commitEdit(ce){
   const pg=ce.closest('.page');
   if(ce.dataset.sec){const s=book.items.find(x=>x.id===ce.dataset.sec);if(s){s.title=ce.textContent.trim()||'Section';}changed({quiet:true});return;}
