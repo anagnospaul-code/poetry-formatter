@@ -377,7 +377,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
 <script>
 'use strict';
-const APP_VERSION='Dec 9 · find the poet';
+const APP_VERSION='Dec 9 · anthology names';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -1191,13 +1191,32 @@ function cleanForms(list){
 }
 // Everyone who has signed a release form (newest details win), for typing suggestions
 let PEOPLE=null;
+let ANTH=null;
+function buildAnth(){
+  ANTH={byUser:new Map(),byName:new Map()};
+  (BACKLOG||[]).forEach(b=>{const rec={author:String(b.author||b.username||'').trim(),username:String(b.username||'').trim().replace(/^\|/,''),location:String(b.location||'').trim()};
+    if(!rec.author)return;
+    if(rec.username)ANTH.byUser.set(norm(rec.username),rec);ANTH.byName.set(norm(rec.author),rec);});
+}
+// the poet as printed in past anthologies (falls back to what the form says)
+function canonPoet(author,username,location){
+  if(!ANTH)buildAnth();
+  author=String(author||'').trim();username=String(username||'').trim().replace(/^\|/,'');location=String(location||'').trim();
+  let c=(username&&ANTH.byUser.get(norm(username)))||(author&&ANTH.byName.get(norm(author)))||(username&&ANTH.byName.get(norm(username)));
+  if(!c)return{author:author||username,username,location};
+  if(c.username){const u=ANTH.byUser.get(norm(c.username));if(u)c=u;} // one spelling per person
+  return{author:c.author,username:c.username||username,location:location||c.location};
+}
+function samePerson(a,b){const x=canonPoet(a.author,a.username),y=canonPoet(b.author,b.username);return norm(x.author)===norm(y.author)&&norm(x.username)===norm(y.username);}
 function buildPeople(){
   PEOPLE={byUser:new Map(),byName:new Map()};
   const add=(author,username,location,date)=>{
     author=String(author||'').trim();username=String(username||'').trim().replace(/^\|/,'');
-    const rec={author:author||username,username,location:String(location||'').trim(),date:date||''};
+    const c=canonPoet(author,username,location);
+    const rec={author:c.author,username:c.username,location:c.location,date:date||''};
     const put=(m,k)=>{if(!k)return;k=norm(k);const o=m.get(k);if(!o||(rec.date>=o.date))m.set(k,rec);};
-    put(PEOPLE.byUser,username);put(PEOPLE.byName,author);
+    // the old spellings still find the poet, but the anthology name is what fills in
+    put(PEOPLE.byUser,username);put(PEOPLE.byName,author);put(PEOPLE.byUser,c.username);put(PEOPLE.byName,c.author);
   };
   (BACKLOG||[]).forEach(b=>add(b.author,b.username,b.location,''));
   (FORMS||[]).forEach(f=>add(f.author,f.username,f.location,String(f.date_agreed||'')));
@@ -1217,7 +1236,7 @@ function autoFill(id,field,val){
   let rec=null;
   if(field==='username')rec=PEOPLE.byUser.get(norm(val));
   else if(field==='author')rec=PEOPLE.byName.get(norm(val));
-  else if(field==='title'){const f=(FORMS||[]).find(x=>norm(x.title)===norm(val));if(f)rec={author:f.author||f.username,username:String(f.username||'').replace(/^\|/,''),location:f.location||''};}
+  else if(field==='title'){const f=(FORMS||[]).find(x=>norm(x.title)===norm(val));if(f)rec=canonPoet(f.author,f.username,f.location);}
   if(!rec||!norm(val))return;
   let did=false;
   // a different poet was picked: their details replace the old ones
@@ -1258,14 +1277,15 @@ function formFor(p){
   const t=norm(p.title);
   const who=[norm(p.username),norm(p.author)].filter(Boolean);
   return FORMS.find(f=>norm(f.title)===t&&(who.includes(norm(f.username))||who.includes(norm(f.author))))||
-         FORMS.find(f=>norm(f.title)===t&&who.some(w=>norm(f.author).includes(w)||w.includes(norm(f.author))))||null;
+         FORMS.find(f=>norm(f.title)===t&&who.some(w=>norm(f.author).includes(w)||w.includes(norm(f.author))))||
+         FORMS.find(f=>norm(f.title)===t&&samePerson(f,p))||null;
 }
 function backlogMatch(p){
   if(!BACKLOG||!BACKLOG.length||!p.title)return null;
   const t=norm(p.title),a=norm(p.author||p.username);
   return BACKLOG.find(b=>norm(b.title)===t&&(!a||norm(b.author)===a||norm(b.username)===a))||null;
 }
-function inBook(f){const t=norm(f.title);return book.items.some(x=>x.kind==='poem'&&norm(x.title)===t&&[norm(x.author),norm(x.username)].some(w=>w&&(w===norm(f.author)||w===norm(f.username))));}
+function inBook(f){const t=norm(f.title);return book.items.some(x=>x.kind==='poem'&&norm(x.title)===t&&([norm(x.author),norm(x.username)].some(w=>w&&(w===norm(f.author)||w===norm(f.username)))||samePerson(x,f)));}
 function fmtDate(d){if(!d)return'';const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}
 function fillFromForm(id){const it=book.items.find(x=>x.id===id),f=formFor(it);if(!f)return;if(!it.location)it.location=f.location||'';if(!it.username)it.username=f.username||'';if(!it.author||it.author===it.username)it.author=f.author||it.author;mcache.clear();changed();}
 
@@ -1295,7 +1315,7 @@ function drawForms(){
 function addPickedForms(){
   const picked=[...document.querySelectorAll('#flist input:checked')].map(x=>FORMS[+x.dataset.k]);
   if(!picked.length){toast('Tick the poems you want to add');return;}
-  picked.forEach(f=>{const p={id:uid(),kind:'poem',title:f.title,author:f.author||f.username,username:f.username||'',location:f.location||'',lines:[''],align:'left',addedAt:new Date().toISOString()};insertAfterSel(p);selId=p.id;});
+  picked.forEach(f=>{const c=canonPoet(f.author,f.username,f.location);const p={id:uid(),kind:'poem',title:f.title,author:c.author,username:c.username,location:c.location,lines:[''],align:'left',addedAt:new Date().toISOString()};insertAfterSel(p);selId=p.id;});
   document.querySelector('.scrim').remove();changed();toast(`Added ${picked.length} poem${picked.length>1?'s':''}. Paste each poem's text on its page.`,4500);
   select(selId,true);
 }
@@ -1328,7 +1348,7 @@ function addYearShuffled(){
   const y=$('yy').value;
   const sec={id:uid(),kind:'section',title:y+' poems'};
   book.items.push(sec);
-  picks.forEach(f=>book.items.push({id:uid(),kind:'poem',title:f.title,author:f.author||f.username,username:f.username||'',location:f.location||'',lines:[''],align:'left',addedAt:new Date().toISOString()}));
+  picks.forEach(f=>{const c=canonPoet(f.author,f.username,f.location);book.items.push({id:uid(),kind:'poem',title:f.title,author:c.author,username:c.username,location:c.location,lines:[''],align:'left',addedAt:new Date().toISOString()});});
   document.querySelector('.scrim').remove();
   selId=null;changed();
   toast(`Added ${picks.length} poems from ${y} in a random order. Follow the green bar at the top.`,5000);
