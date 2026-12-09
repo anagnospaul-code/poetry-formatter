@@ -367,12 +367,13 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
   <div class="statusbar" id="statusbar"></div>
 </div>
 
+<datalist id="dlUsers"></datalist><datalist id="dlNames"></datalist><datalist id="dlTitles"></datalist><datalist id="dlLocs"></datalist>
 <div id="printRoot"></div>
 <div id="measure" class="page" style="position:absolute;left:-9999px;top:0;visibility:hidden;box-shadow:none;overflow:visible;height:auto"></div>
 
 <script>
 'use strict';
-const APP_VERSION='Dec 9 · poem bank';
+const APP_VERSION='Dec 9 · suggestions';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -795,10 +796,11 @@ function renderSide(){
       :`<div class="pill warn">No signed release form found for this poem. Check the title and poet's name match the form.</div>`):''}
     ${oneName?`<div class="pill warn">Only one name given. You may want to ask the poet for their full name.</div>`:''}
     ${past?`<div class="pill warn">This poem looks like one already printed in a past anthology (${esc(past.book||'earlier volume')}).</div>`:''}
-    <label class="f">Poem title<input value="${esc(it.title)}" oninput="editField('${it.id}','title',this.value)" onchange="changed()"></label>
-    <label class="f">Poet's name<input value="${esc(it.author)}" oninput="editField('${it.id}','author',this.value)" onchange="changed()"></label>
-    <label class="f">Neopoet username<input value="${esc(it.username)}" oninput="editField('${it.id}','username',this.value)" onchange="changed()"></label>
-    <label class="f">Where they live<input value="${esc(it.location)}" oninput="editField('${it.id}','location',this.value)" onchange="changed()"></label>
+    <label class="f">Poem title<input value="${esc(it.title)}" list="dlTitles" autocomplete="off" oninput="editField('${it.id}','title',this.value);autoFill('${it.id}','title',this.value)" onchange="changed()"></label>
+    <label class="f">Poet's name<input value="${esc(it.author)}" list="dlNames" autocomplete="off" oninput="editField('${it.id}','author',this.value);autoFill('${it.id}','author',this.value)" onchange="changed()"></label>
+    <label class="f">Neopoet username<input value="${esc(it.username)}" list="dlUsers" autocomplete="off" oninput="editField('${it.id}','username',this.value);autoFill('${it.id}','username',this.value)" onchange="changed()"></label>
+    <label class="f">Where they live<input value="${esc(it.location)}" list="dlLocs" autocomplete="off" oninput="editField('${it.id}','location',this.value)" onchange="changed()"></label>
+    <div style="font-size:12px;color:#666;margin:-4px 0 10px">Start typing a username, name, title or place: pick from the list. A known poet fills in the rest.</div>
     <label class="f">Section<select onchange="moveToSection('${it.id}',this.value)"><option value="">(no section)</option>${sections.map(s=>`<option value="${s.id}" ${curSec&&curSec.id===s.id?'selected':''}>${esc(s.title)}</option>`).join('')}</select></label>
     <div class="facts">${pagesFor?`Takes ${pagesFor} page${pagesFor>1?'s':''} (starts on page ${PAGES.findIndex(p=>p.id===it.id)+1})`:''}<br>${hasText(it)?`${it.lines.length} line${it.lines.length===1?'':'s'}`:''}</div>`;
 }
@@ -1182,6 +1184,49 @@ function cleanForms(list){
   });
   return [...best.values()].sort((a,b)=>String(b.date_agreed).localeCompare(String(a.date_agreed)));
 }
+// Everyone who has signed a release form (newest details win), for typing suggestions
+let PEOPLE=null;
+function buildPeople(){
+  PEOPLE={byUser:new Map(),byName:new Map()};
+  const add=(author,username,location,date)=>{
+    author=String(author||'').trim();username=String(username||'').trim().replace(/^\|/,'');
+    const rec={author:author||username,username,location:String(location||'').trim(),date:date||''};
+    const put=(m,k)=>{if(!k)return;k=norm(k);const o=m.get(k);if(!o||(rec.date>=o.date))m.set(k,rec);};
+    put(PEOPLE.byUser,username);put(PEOPLE.byName,author);
+  };
+  (BACKLOG||[]).forEach(b=>add(b.author,b.username,b.location,''));
+  (FORMS||[]).forEach(f=>add(f.author,f.username,f.location,String(f.date_agreed||'')));
+  if(book)book.items.forEach(x=>{if(x.kind==='poem')add(x.author,x.username,x.location,'0');});
+  const opts=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y)).map(v=>`<option value="${esc(v)}"></option>`).join('');
+  $('dlUsers').innerHTML=opts([...PEOPLE.byUser.values()].map(r=>r.username));
+  $('dlNames').innerHTML=opts([...PEOPLE.byName.values()].map(r=>r.author));
+  $('dlTitles').innerHTML=opts((FORMS||[]).map(f=>f.title));
+  // every place a poet has given, tidied (no duplicates that differ only in spacing or capitals)
+  const locs=new Map();[...(FORMS||[]),...(BACKLOG||[])].forEach(f=>{const l=String(f.location||'').replace(/\s+/g,' ').replace(/\s*,\s*/g,', ').trim();if(l&&!/^\d|^[a-z], [a-z]$/i.test(l)&&!locs.has(norm(l)))locs.set(norm(l),l);});
+  $('dlLocs').innerHTML=opts([...locs.values()]);
+}
+// Picked a known poet (or a signed title)? Fill in the other boxes that are still empty
+function autoFill(id,field,val){
+  if(!PEOPLE)buildPeople();
+  const it=book.items.find(x=>x.id===id);if(!it)return;
+  let rec=null;
+  if(field==='username')rec=PEOPLE.byUser.get(norm(val));
+  else if(field==='author')rec=PEOPLE.byName.get(norm(val));
+  else if(field==='title'){const f=(FORMS||[]).find(x=>norm(x.title)===norm(val));if(f)rec={author:f.author||f.username,username:String(f.username||'').replace(/^\|/,''),location:f.location||''};}
+  if(!rec||!norm(val))return;
+  let did=false;
+  const fill=(k,v)=>{if(v&&(!it[k]||(k==='author'&&norm(it.author)===norm(it.username)))&&it[k]!==v){it[k]=v;did=true;}};
+  if(field!=='author')fill('author',rec.author);
+  if(field!=='username')fill('username',rec.username);
+  fill('location',rec.location);
+  if(did){mcache.clear();changed({quiet:true});
+    const box=$('side');const ins=box.querySelectorAll('input');
+    // update the other boxes on screen without disturbing the one being typed in
+    ins.forEach(inp=>{const lab=inp.parentNode.textContent;const k=/Poet's name/.test(lab)?'author':/username/.test(lab)?'username':/Where they live/.test(lab)?'location':null;if(k&&k!==field&&document.activeElement!==inp)inp.value=it[k]||'';});
+    toast('Filled in from the release forms: '+bylineOf(it)+(it.location?' · '+it.location:''));
+    clearTimeout(autoFill.t);autoFill.t=setTimeout(()=>{if(!(document.activeElement&&document.activeElement.closest('#side')))render();else{renderSpreads();renderBank();renderNextBar();}},300);
+  }
+}
 function formFor(p){
   if(!FORMS||!FORMS.length)return null;
   const t=norm(p.title);
@@ -1548,7 +1593,7 @@ function openBook(b,handle,fromFile){
   savedToFile=!!fromFile;selId=null;undoStack=[];redoStack=[];lastSnap=snap();mcache.clear();
   $('start').classList.add('hidden');$('editor').classList.remove('hidden');
   setTab('home');autosave();
-  loadSharedData().then(()=>{if(book)render();});
+  loadSharedData().then(()=>{buildPeople();if(book)render();});
   setTimeout(zoomFit,30);
 }
 async function newBook(kind){
