@@ -381,7 +381,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
 <script>
 'use strict';
-const APP_VERSION='Dec 9 · forms by poet';
+const APP_VERSION='Dec 9 · paste flows over';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -1000,6 +1000,8 @@ document.addEventListener('paste',e=>{
   const html=e.clipboardData.getData('text/html'), txt=e.clipboardData.getData('text/plain');
   if(!ce.classList.contains('pbody')){document.execCommand('insertText',false,(txt||'').replace(/\s*\n\s*/g,' '));return;}
   pastePoemLines(ce,clipboardToLines(html,txt));
+  // a pasted poem that runs past the page flows onto the next pages right away
+  setTimeout(()=>{if(document.activeElement===ce&&ce.scrollHeight>0){showOverflow(ce);if(ce.closest('.page').querySelector('.overflowmark'))ce.blur();}},0);
 });
 // Put pasted lines into the poem at the cursor, one real line each
 function pastePoemLines(ce,pasted){
@@ -1043,7 +1045,7 @@ function showOverflow(ce){
   const area=ce.closest('.area');
   const over=area.scrollHeight>area.clientHeight+2;
   area.style.overflow='visible';
-  if(over){pg.style.overflow='visible';if(!m){m=document.createElement('div');m.className='overflowmark';m.innerHTML='<span>next page starts here</span>';pg.appendChild(m);}m.style.top=(TOPM+LAYOUT.colH)+'in';}
+  if(over){pg.style.overflow='visible';if(!m){m=document.createElement('div');m.className='overflowmark';m.innerHTML='<span>next page starts here · click outside the poem to move the rest over</span>';pg.appendChild(m);}m.style.top=(TOPM+LAYOUT.colH)+'in';}
   else if(m)m.remove();
 }
 // Turn poem HTML into lines. Every block (p, div, li…) and every <br> ends a line,
