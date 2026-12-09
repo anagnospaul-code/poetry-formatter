@@ -170,6 +170,10 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 .bk .cp{border:1px solid #cfcbc3;background:#fff;border-radius:6px;font-size:12px;padding:5px 9px;flex:none;min-height:30px}
 .bk .cp:hover{background:#eef3fa;border-color:var(--ink-line)}
 .bankdone{margin:10px 8px;font-size:12.5px;color:#15803d;font-weight:600}
+.finder{background:#F3F6FB;border:1px solid var(--ink-line);border-radius:10px;padding:10px 10px 6px;margin-bottom:14px}
+.presult{display:block;width:100%;text-align:left;border:1px solid #d5dbe5;background:#fff;border-radius:7px;padding:7px 9px;margin-bottom:6px;cursor:pointer}
+.presult:hover{background:#EAF6EF;border-color:#b8dfc7}
+.presult b{font-size:13.5px}.presult span{display:block;font-size:12px;color:#666}
 .oi .nexttag{font:700 10px Inter,sans-serif;background:#15803d;color:#fff;border-radius:4px;padding:2px 6px;letter-spacing:.04em}
 .oi.isnext{background:#EAF6EF;border-color:#b8dfc7}
 .page.pastehere .pa .pbody{outline:3px dashed #15803d;outline-offset:6px;min-height:1in}
@@ -373,7 +377,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
 <script>
 'use strict';
-const APP_VERSION='Dec 9 · suggestions';
+const APP_VERSION='Dec 9 · find the poet';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -796,9 +800,10 @@ function renderSide(){
       :`<div class="pill warn">No signed release form found for this poem. Check the title and poet's name match the form.</div>`):''}
     ${oneName?`<div class="pill warn">Only one name given. You may want to ask the poet for their full name.</div>`:''}
     ${past?`<div class="pill warn">This poem looks like one already printed in a past anthology (${esc(past.book||'earlier volume')}).</div>`:''}
-    <label class="f">Poem title<input value="${esc(it.title)}" list="dlTitles" autocomplete="off" oninput="editField('${it.id}','title',this.value);autoFill('${it.id}','title',this.value)" onchange="changed()"></label>
-    <label class="f">Poet's name<input value="${esc(it.author)}" list="dlNames" autocomplete="off" oninput="editField('${it.id}','author',this.value);autoFill('${it.id}','author',this.value)" onchange="changed()"></label>
-    <label class="f">Neopoet username<input value="${esc(it.username)}" list="dlUsers" autocomplete="off" oninput="editField('${it.id}','username',this.value);autoFill('${it.id}','username',this.value)" onchange="changed()"></label>
+    <div class="finder"><label class="f" style="margin-bottom:4px"><b style="color:var(--ink)">Find the poet</b><input id="poetFind" placeholder="Type a username or name…" autocomplete="off" oninput="findPoet('${it.id}',this.value)"></label><div id="poetResults"></div></div>
+    <label class="f">Poem title<input value="${esc(it.title)}" list="dlTitles" autocomplete="off" oninput="editField('${it.id}','title',this.value);if(event.inputType==='insertReplacementText'||!event.inputType)autoFill('${it.id}','title',this.value)" onchange="autoFill('${it.id}','title',this.value);changed()"></label>
+    <label class="f">Poet's name<input value="${esc(it.author)}" list="dlNames" autocomplete="off" oninput="editField('${it.id}','author',this.value);if(event.inputType==='insertReplacementText'||!event.inputType)autoFill('${it.id}','author',this.value)" onchange="autoFill('${it.id}','author',this.value);changed()"></label>
+    <label class="f">Neopoet username<input value="${esc(it.username)}" list="dlUsers" autocomplete="off" oninput="editField('${it.id}','username',this.value);if(event.inputType==='insertReplacementText'||!event.inputType)autoFill('${it.id}','username',this.value)" onchange="autoFill('${it.id}','username',this.value);changed()"></label>
     <label class="f">Where they live<input value="${esc(it.location)}" list="dlLocs" autocomplete="off" oninput="editField('${it.id}','location',this.value)" onchange="changed()"></label>
     <div style="font-size:12px;color:#666;margin:-4px 0 10px">Start typing a username, name, title or place: pick from the list. A known poet fills in the rest.</div>
     <label class="f">Section<select onchange="moveToSection('${it.id}',this.value)"><option value="">(no section)</option>${sections.map(s=>`<option value="${s.id}" ${curSec&&curSec.id===s.id?'selected':''}>${esc(s.title)}</option>`).join('')}</select></label>
@@ -1215,7 +1220,9 @@ function autoFill(id,field,val){
   else if(field==='title'){const f=(FORMS||[]).find(x=>norm(x.title)===norm(val));if(f)rec={author:f.author||f.username,username:String(f.username||'').replace(/^\|/,''),location:f.location||''};}
   if(!rec||!norm(val))return;
   let did=false;
-  const fill=(k,v)=>{if(v&&(!it[k]||(k==='author'&&norm(it.author)===norm(it.username)))&&it[k]!==v){it[k]=v;did=true;}};
+  // a different poet was picked: their details replace the old ones
+  const samePoet=norm(it.username)===norm(rec.username)&&norm(it.author)===norm(rec.author);
+  const fill=(k,v)=>{if(v&&it[k]!==v&&(!samePoet||!it[k])){it[k]=v;did=true;}};
   if(field!=='author')fill('author',rec.author);
   if(field!=='username')fill('username',rec.username);
   fill('location',rec.location);
@@ -1226,6 +1233,25 @@ function autoFill(id,field,val){
     toast('Filled in from the release forms: '+bylineOf(it)+(it.location?' · '+it.location:''));
     clearTimeout(autoFill.t);autoFill.t=setTimeout(()=>{if(!(document.activeElement&&document.activeElement.closest('#side')))render();else{renderSpreads();renderBank();renderNextBar();}},300);
   }
+}
+function findPoet(id,q){
+  if(!PEOPLE)buildPeople();
+  const box=$('poetResults');q=norm(q);
+  if(q.length<2){box.innerHTML='';return;}
+  const seen=new Set(),res=[];
+  [...PEOPLE.byUser.values(),...PEOPLE.byName.values()].forEach(r=>{
+    const k=norm(r.username)+'|'+norm(r.author);if(seen.has(k))return;
+    if(norm(r.username+' '+r.author).includes(q)){seen.add(k);res.push(r);}
+  });
+  res.sort((a,b)=>(norm(a.username).startsWith(q)||norm(a.author).startsWith(q)?0:1)-(norm(b.username).startsWith(q)||norm(b.author).startsWith(q)?0:1)||a.author.localeCompare(b.author));
+  window._poetRes=res.slice(0,8);
+  box.innerHTML=res.length?window._poetRes.map((r,i)=>`<button class="presult" onclick="setPoet('${id}',${i})"><b>${esc(r.author)}${r.username&&norm(r.username)!==norm(r.author)?' ('+esc(r.username)+')':''}</b><span>${esc(r.location||'—')}</span></button>`).join(''):'<div style="font-size:12.5px;color:#666;padding:4px 2px 8px">No poet found. Type their details in the boxes below.</div>';
+}
+function setPoet(id,i){
+  const r=(window._poetRes||[])[i],it=book.items.find(x=>x.id===id);if(!r||!it)return;
+  it.author=r.author||r.username;it.username=r.username||'';it.location=r.location||'';
+  mcache.clear();changed();renderSide();
+  toast('Poet set to '+bylineOf(it));
 }
 function formFor(p){
   if(!FORMS||!FORMS.length)return null;
