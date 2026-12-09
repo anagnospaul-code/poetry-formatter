@@ -339,7 +339,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
 <script>
 'use strict';
-const APP_VERSION='Dec 8 · paste fix 2';
+const APP_VERSION='Dec 8 · bylines';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -1038,7 +1038,8 @@ function commitEdit(ce){
     changed({quiet:true});
   }
 }
-function bylineOf(p){return[p.author,p.username&&p.author&&norm(p.username)!==norm(p.author)?'('+p.username+')':(!p.author?p.username:'')].filter(Boolean).join(' ');}
+// Same byline as every Neopoet edition: "Name (username)"; no name → "username (username)"
+function bylineOf(p){const user=String(p.username||'').trim(),name=String(p.author||'').trim()||user;return user?`${name} (${user})`:name;}
 
 // drag & drop in the outline
 let dragId=null;
