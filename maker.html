@@ -172,6 +172,10 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 .bankdone{margin:10px 8px;font-size:12.5px;color:#15803d;font-weight:600}
 .finder{background:#F3F6FB;border:1px solid var(--ink-line);border-radius:10px;padding:10px 10px 6px;margin-bottom:14px}
 .presult{display:block;width:100%;text-align:left;border:1px solid #d5dbe5;background:#fff;border-radius:7px;padding:7px 9px;margin-bottom:6px;cursor:pointer}
+.pforms{margin:-2px 0 10px 8px;border-left:2px solid #d5dbe5;padding-left:8px}
+.pforms .fy{font-size:12px;font-weight:600;color:var(--ink);margin:6px 0 3px}.pforms .fy span{font-weight:400;color:#666}
+.fitem{display:block;width:100%;text-align:left;border:0;background:none;padding:3px 4px;font-size:12.5px;cursor:pointer;border-radius:5px}
+.fitem:hover{background:#EAF6EF}.fitem em{font-style:normal;font-size:11px;color:#15803d;margin-left:4px}
 .presult:hover{background:#EAF6EF;border-color:#b8dfc7}
 .presult b{font-size:13.5px}.presult span{display:block;font-size:12px;color:#666}
 .oi .nexttag{font:700 10px Inter,sans-serif;background:#15803d;color:#fff;border-radius:4px;padding:2px 6px;letter-spacing:.04em}
@@ -377,7 +381,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
 <script>
 'use strict';
-const APP_VERSION='Dec 9 · anthology names';
+const APP_VERSION='Dec 9 · forms by poet';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -1264,7 +1268,19 @@ function findPoet(id,q){
   });
   res.sort((a,b)=>(norm(a.username).startsWith(q)||norm(a.author).startsWith(q)?0:1)-(norm(b.username).startsWith(q)||norm(b.author).startsWith(q)?0:1)||a.author.localeCompare(b.author));
   window._poetRes=res.slice(0,8);
-  box.innerHTML=res.length?window._poetRes.map((r,i)=>`<button class="presult" onclick="setPoet('${id}',${i})"><b>${esc(r.author)}${r.username&&norm(r.username)!==norm(r.author)?' ('+esc(r.username)+')':''}</b><span>${esc(r.location||'—')}</span></button>`).join(''):'<div style="font-size:12.5px;color:#666;padding:4px 2px 8px">No poet found. Type their details in the boxes below.</div>';
+  window._poetForms=[];
+  box.innerHTML=res.length?window._poetRes.map((r,i)=>{
+    // this poet's signed release forms, newest year first
+    const fs=(FORMS||[]).filter(f=>samePerson(f,r)).sort((a,b)=>String(b.date_agreed).localeCompare(String(a.date_agreed)));
+    const byYear=new Map();fs.forEach(f=>{const y=String(f.date_agreed).slice(0,4)||'?';if(!byYear.has(y))byYear.set(y,[]);byYear.get(y).push(f);});
+    const list=fs.length?[...byYear].map(([y,arr])=>`<div class="fy">${esc(y)} <span>· ${arr.length} signed</span></div>`+arr.map(f=>{const k=window._poetForms.push({r,f})-1;return `<button class="fitem" onclick="useForm('${id}',${k})" title="Use this poem">${esc(f.title||'(no title)')}${inBook(f)?' <em>in book</em>':''}</button>`;}).join('')).join(''):'<div class="fy"><span>No signed release forms</span></div>';
+    return `<button class="presult" onclick="setPoet('${id}',${i})"><b>${esc(r.author)}${r.username&&norm(r.username)!==norm(r.author)?' ('+esc(r.username)+')':''}</b><span>${esc(r.location||'—')}</span></button><div class="pforms">${list}</div>`;}).join(''):'<div style="font-size:12.5px;color:#666;padding:4px 2px 8px">No poet found. Type their details in the boxes below.</div>';
+}
+function useForm(id,k){
+  const x=(window._poetForms||[])[k],it=book.items.find(y=>y.id===id);if(!x||!it)return;
+  const c=canonPoet(x.f.author,x.f.username,x.f.location);
+  Object.assign(it,{title:x.f.title||it.title,author:c.author,username:c.username,location:c.location});
+  mcache.clear();changed();renderSide();toast('This poem is now “'+it.title+'” by '+bylineOf(it));
 }
 function setPoet(id,i){
   const r=(window._poetRes||[])[i],it=book.items.find(x=>x.id===id);if(!r||!it)return;
