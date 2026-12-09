@@ -276,6 +276,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
       <div class="grp"><div class="row">
         <button class="big primary" onclick="addPoem()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Type a new poem</button>
         <button class="big" onclick="openFormsDialog()"><svg viewBox="0 0 24 24" fill="none" stroke="#1F3A5F" stroke-width="2" aria-hidden="true"><path d="M8 3h8l4 4v14H4V3z"/><path d="M8 13h8M8 17h5"/></svg>From release forms</button>
+        <button class="big" onclick="openYearDialog()"><svg viewBox="0 0 24 24" fill="none" stroke="#1F3A5F" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>A whole year, shuffled</button>
         <button class="big" onclick="pickWordFiles()"><svg viewBox="0 0 24 24" fill="none" stroke="#1F3A5F" stroke-width="2" aria-hidden="true"><path d="M6 3h9l5 5v13H6z"/><path d="M9 13l1.5 5L12 14l1.5 4L15 13"/></svg>From Word or text files</button>
         <button class="big" onclick="openBacklogDialog()"><svg viewBox="0 0 24 24" fill="none" stroke="#1F3A5F" stroke-width="2" aria-hidden="true"><path d="M4 5h6v14H4zM14 5h6v14h-6z"/></svg>From past anthologies</button>
         <button class="big" onclick="addSection()"><svg viewBox="0 0 24 24" fill="none" stroke="#1F3A5F" stroke-width="2" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 10h16"/></svg>New section</button>
@@ -724,7 +725,8 @@ function renderOutline(){
   if(!book.items.length)h='<div style="padding:12px;font-size:13px;color:#666;line-height:1.5">No poems yet. Click <b>New poem</b>, or use <b>Add poems</b> to bring them in from release forms or Word files.</div>';
   el.innerHTML=h;
   const need=book.items.filter(x=>x.kind==='poem'&&!hasText(x)).length;
-  $('onote').innerHTML=need?`<div class="onote">${need} poem${need>1?'s':''} still need${need>1?'':'s'} the poem text. <button onclick="jumpFirstMissing()">Show me</button></div>`:'';
+  const poems=book.items.filter(x=>x.kind==='poem'),done=poems.length-need;
+  $('onote').innerHTML=need?`<div class="onote"><b>${done} of ${poems.length}</b> poems have their text. ${need} to go.<div style="display:flex;gap:6px;margin-top:8px"><button class="btn primary" style="min-height:32px;padding:4px 12px;text-decoration:none;color:#fff" onclick="nextMissing()">Next poem →</button><button class="btn" style="min-height:32px;padding:4px 10px;text-decoration:none;color:var(--text)" onclick="copyTodo()">Copy the list</button></div></div>`:'';
 }
 function shortName(n){n=String(n||'').trim();if(!n)return'';const p=n.split(/\s+/);return p.length>1?p[0][0]+'. '+p[p.length-1]:n;}
 function renderSide(){
@@ -766,7 +768,7 @@ function renderStatus(){
   const poems=book.items.filter(x=>x.kind==='poem');
   const iss=issues();
   const blocking=iss.filter(x=>x.level==='r').length;
-  $('statusbar').innerHTML=`<span>${PAGES.length} pages</span><span>${poems.length} poems · ${book.items.filter(x=>x.kind==='section').length} sections</span><span>${book.trim.replace('x',' × ')} in paperback</span>
+  $('statusbar').innerHTML=`<span>${PAGES.length} pages</span><span>${poems.length} poem${poems.length===1?'':'s'} · ${(n=>n+' section'+(n===1?'':'s'))(book.items.filter(x=>x.kind==='section').length)}</span><span>${book.trim.replace('x',' × ')} in paperback</span>
     <span class="${blocking?'no':'ok'}">${blocking?blocking+' thing'+(blocking>1?'s':'')+' to fix before printing':'Meets Amazon’s print rules ✓'}</span><div style="flex:1"></div><span>Zoom ${Math.round(zoom*100)}%</span>`;
   $('zoomLbl').textContent=Math.round(zoom*100)+'%';
   $('alLeft').classList.toggle('on',!!selItem()&&selItem().align!=='center');
@@ -831,7 +833,21 @@ function setBook(k,v){book[k]=v;mcache.clear();if(k==='ornament'){changed();retu
 function setOpt(k,v){book.opts[k]=v;mcache.clear();changed();}
 function zoomBy(d){zoom=Math.min(2,Math.max(.4,Math.round((zoom+d)*10)/10));render();}
 function zoomFit(){const w=$('desk').clientWidth-60;const g=LAYOUT||geom();zoom=Math.max(.4,Math.min(2,Math.floor((w/(g.tw*2*PX))*20)/20));render();}
-function jumpFirstMissing(){const p=book.items.find(x=>x.kind==='poem'&&!hasText(x));if(p)select(p.id,true);}
+function jumpFirstMissing(){nextMissing();}
+// go to the next poem (after the one selected) that still needs its text — the list you just follow
+function nextMissing(){
+  const list=book.items.filter(x=>x.kind==='poem'&&!hasText(x));
+  if(!list.length){toast('Every poem has its text ✓');return;}
+  const cur=selId?findIdx(selId):-1;
+  const nxt=list.find(x=>findIdx(x.id)>cur)||list[0];
+  select(nxt.id,true);
+  setTimeout(()=>{const b=document.querySelector(`#spreads .page[data-item="${nxt.id}"] .pbody`);if(b){b.focus();}},450);
+}
+async function copyTodo(){
+  const list=book.items.filter(x=>x.kind==='poem'&&!hasText(x));
+  const txt=list.map((p,i)=>`${i+1}. ${p.title} — ${p.author||p.username}${p.username&&p.author&&norm(p.username)!==norm(p.author)?' ('+p.username+')':''}`).join('\n');
+  try{await navigator.clipboard.writeText(txt);toast(`Copied a list of ${list.length} poems still to fill in`);}catch(e){dialog('Poems still to fill in','',`<pre style="white-space:pre-wrap;font-family:inherit">${esc(txt)}</pre>`,`<button class="btn primary" onclick="this.closest('.scrim').remove()">Close</button>`);}
+}
 
 // clicks & typing on the pages
 document.addEventListener('click',e=>{
@@ -1044,6 +1060,41 @@ function addPickedForms(){
   picked.forEach(f=>{const p={id:uid(),kind:'poem',title:f.title,author:f.author||f.username,username:f.username||'',location:f.location||'',lines:[''],align:'left',addedAt:new Date().toISOString()};insertAfterSel(p);selId=p.id;});
   document.querySelector('.scrim').remove();changed();toast(`Added ${picked.length} poem${picked.length>1?'s':''}. Paste each poem's text on its page.`,4500);
   select(selId,true);
+}
+// ── A whole year of release forms, in random order ─────────────────────
+function shuffled(a){a=a.slice();const r=new Uint32Array(a.length);crypto.getRandomValues(r);for(let i=a.length-1;i>0;i--){const j=r[i]%(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+async function openYearDialog(){
+  await loadSharedData();
+  if(dataLoadError){dialog('Release forms','',`<p>${esc(dataLoadError)}</p>`,`<button class="btn primary" onclick="this.closest('.scrim').remove()">OK</button>`);return;}
+  const years=[...new Set(FORMS.map(f=>String(f.date_agreed).slice(0,4)))].filter(y=>/^\d{4}$/.test(y)).sort().reverse();
+  dialog('Add a whole year of release forms, shuffled',
+    'Every poem signed in the year you pick goes into the book in a random order. Then you just go down the list on the left, pasting in each poem’s text.',
+    `<label class="f">Year<select id="yy" onchange="drawYear()">${years.map(y=>`<option>${y}</option>`).join('')}</select></label>
+     <label class="chk"><input type="checkbox" id="yskip" checked onchange="drawYear()">Leave out poems already in this book</label>
+     <label class="chk"><input type="checkbox" id="ypast" checked onchange="drawYear()">Leave out poems already printed in a past anthology</label>
+     <div id="ysum" style="margin-top:12px;font-size:15px"></div>`,
+    `<button class="btn" onclick="this.closest('.scrim').remove()">Cancel</button><button class="btn primary" id="ygo" onclick="addYearShuffled()">Shuffle &amp; add</button>`);
+  drawYear();
+}
+function yearPicks(){
+  const y=$('yy').value,skip=$('yskip').checked,past=$('ypast').checked;
+  return FORMS.filter(f=>String(f.date_agreed).startsWith(y)&&!(skip&&inBook(f))&&!(past&&backlogMatch(f)));
+}
+function drawYear(){
+  const n=yearPicks().length,all=FORMS.filter(f=>String(f.date_agreed).startsWith($('yy').value)).length;
+  $('ysum').innerHTML=n?`<b>${n} poem${n>1?'s':''}</b> will be added in a random order${all>n?` (${all-n} left out by the boxes above)`:''}.`:'Nothing to add for that year.';
+  $('ygo').disabled=!n;$('ygo').textContent=n?`Shuffle & add ${n}`:'Shuffle & add';
+}
+function addYearShuffled(){
+  const picks=shuffled(yearPicks());if(!picks.length)return;
+  const y=$('yy').value;
+  const sec={id:uid(),kind:'section',title:y+' poems'};
+  book.items.push(sec);
+  picks.forEach(f=>book.items.push({id:uid(),kind:'poem',title:f.title,author:f.author||f.username,username:f.username||'',location:f.location||'',lines:[''],align:'left',addedAt:new Date().toISOString()}));
+  document.querySelector('.scrim').remove();
+  selId=null;changed();
+  toast(`Added ${picks.length} poems from ${y} in a random order. Click “Next poem” to start.`,5000);
+  nextMissing();
 }
 async function openBacklogDialog(){
   await loadSharedData();
