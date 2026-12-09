@@ -381,7 +381,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
 <script>
 'use strict';
-const APP_VERSION='Dec 9 · paste flows over';
+const APP_VERSION='Dec 9 · knows what is in the book';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -1281,7 +1281,7 @@ function findPoet(id,q){
 function useForm(id,k){
   const x=(window._poetForms||[])[k],it=book.items.find(y=>y.id===id);if(!x||!it)return;
   const c=canonPoet(x.f.author,x.f.username,x.f.location);
-  Object.assign(it,{title:x.f.title||it.title,author:c.author,username:c.username,location:c.location});
+  Object.assign(it,{formKey:formKey(x.f),title:x.f.title||it.title,author:c.author,username:c.username,location:c.location});
   mcache.clear();changed();renderSide();toast('This poem is now “'+it.title+'” by '+bylineOf(it));
 }
 function setPoet(id,i){
@@ -1296,14 +1296,22 @@ function formFor(p){
   const who=[norm(p.username),norm(p.author)].filter(Boolean);
   return FORMS.find(f=>norm(f.title)===t&&(who.includes(norm(f.username))||who.includes(norm(f.author))))||
          FORMS.find(f=>norm(f.title)===t&&who.some(w=>norm(f.author).includes(w)||w.includes(norm(f.author))))||
-         FORMS.find(f=>norm(f.title)===t&&samePerson(f,p))||null;
+         FORMS.find(f=>norm(f.title)===t&&samePerson(f,p))||
+         (p.formKey&&FORMS.find(f=>formKey(f)===p.formKey))||
+         FORMS.find(f=>titleClose(f.title,p.title)&&poetMatch(p,f))||null;
 }
 function backlogMatch(p){
   if(!BACKLOG||!BACKLOG.length||!p.title)return null;
   const t=norm(p.title),a=norm(p.author||p.username);
   return BACKLOG.find(b=>norm(b.title)===t&&(!a||norm(b.author)===a||norm(b.username)===a))||null;
 }
-function inBook(f){const t=norm(f.title);return book.items.some(x=>x.kind==='poem'&&norm(x.title)===t&&([norm(x.author),norm(x.username)].some(w=>w&&(w===norm(f.author)||w===norm(f.username)))||samePerson(x,f)));}
+function formKey(f){return norm(f.title)+'|'+String(f.date_agreed||'')+'|'+norm(f.username||f.author);}
+const SMALLW=new Set(['a','an','the','my','of','to','and','in','on','for','o','oh']);
+function titleClose(a,b){a=norm(a);b=norm(b);if(!a||!b)return false;if(a===b)return true;
+  const wa=a.split(' ').filter(w=>!SMALLW.has(w)),wb=b.split(' ').filter(w=>!SMALLW.has(w));if(!wa.length||!wb.length)return false;
+  const [s1,s2]=wa.length<=wb.length?[wa,new Set(wb)]:[wb,new Set(wa)];if(s1.length<2)return false;return s1.every(w=>s2.has(w));}
+function poetMatch(x,f){return [norm(x.author),norm(x.username)].some(w=>w&&(w===norm(f.author)||w===norm(f.username)))||samePerson(x,f);}
+function inBook(f){const k=formKey(f);return book.items.some(x=>x.kind==='poem'&&(x.formKey===k||(titleClose(x.title,f.title)&&poetMatch(x,f))));}
 function fmtDate(d){if(!d)return'';const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}
 function fillFromForm(id){const it=book.items.find(x=>x.id===id),f=formFor(it);if(!f)return;if(!it.location)it.location=f.location||'';if(!it.username)it.username=f.username||'';if(!it.author||it.author===it.username)it.author=f.author||it.author;mcache.clear();changed();}
 
@@ -1333,7 +1341,7 @@ function drawForms(){
 function addPickedForms(){
   const picked=[...document.querySelectorAll('#flist input:checked')].map(x=>FORMS[+x.dataset.k]);
   if(!picked.length){toast('Tick the poems you want to add');return;}
-  picked.forEach(f=>{const c=canonPoet(f.author,f.username,f.location);const p={id:uid(),kind:'poem',title:f.title,author:c.author,username:c.username,location:c.location,lines:[''],align:'left',addedAt:new Date().toISOString()};insertAfterSel(p);selId=p.id;});
+  picked.forEach(f=>{const c=canonPoet(f.author,f.username,f.location);const p={id:uid(),kind:'poem',formKey:formKey(f),title:f.title,author:c.author,username:c.username,location:c.location,lines:[''],align:'left',addedAt:new Date().toISOString()};insertAfterSel(p);selId=p.id;});
   document.querySelector('.scrim').remove();changed();toast(`Added ${picked.length} poem${picked.length>1?'s':''}. Paste each poem's text on its page.`,4500);
   select(selId,true);
 }
@@ -1366,7 +1374,7 @@ function addYearShuffled(){
   const y=$('yy').value;
   const sec={id:uid(),kind:'section',title:y+' poems'};
   book.items.push(sec);
-  picks.forEach(f=>{const c=canonPoet(f.author,f.username,f.location);book.items.push({id:uid(),kind:'poem',title:f.title,author:c.author,username:c.username,location:c.location,lines:[''],align:'left',addedAt:new Date().toISOString()});});
+  picks.forEach(f=>{const c=canonPoet(f.author,f.username,f.location);book.items.push({id:uid(),kind:'poem',formKey:formKey(f),title:f.title,author:c.author,username:c.username,location:c.location,lines:[''],align:'left',addedAt:new Date().toISOString()});});
   document.querySelector('.scrim').remove();
   selId=null;changed();
   toast(`Added ${picks.length} poems from ${y} in a random order. Follow the green bar at the top.`,5000);
