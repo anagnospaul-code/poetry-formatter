@@ -143,6 +143,37 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 .page .pa:focus-within .needs{display:none}
 .page .needs{color:#a06200;font-style:italic;font-family:Inter,system-ui,sans-serif;font-size:.82em}
 .page.selpage{box-shadow:0 0 0 2px #7FA2CF,0 2px 10px rgba(0,0,0,.13)}
+#nextbar{position:sticky;top:0;z-index:5}
+.nextbar{background:#fff;border-bottom:2px solid var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08);padding:14px 22px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.nextbar .count{font-size:13px;color:#555;white-space:nowrap}
+.nextbar .count b{font-size:22px;color:var(--ink);display:block;line-height:1.1}
+.nextbar .who{flex:1;min-width:260px}
+.nextbar .who .t{font-family:Lora,Georgia,serif;font-size:21px;font-weight:700;color:#111;line-height:1.2}
+.nextbar .who .b{font-size:14px;color:#555;margin-top:2px}
+.nextbar .steps{font-size:13.5px;color:#333;line-height:1.55;min-width:230px}
+.nextbar .steps b{color:var(--ink)}
+.nextbar .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nextbar .go{font-size:16px;font-weight:700;padding:12px 20px;border-radius:9px;border:none;background:#15803d;color:#fff;min-height:48px}
+.nextbar .go:hover{background:#116a32}
+.nextbar .go.blue{background:var(--ink)}
+.nextbar.alldone{border-bottom-color:#15803d}
+.ltabs{display:flex;margin:12px 12px 8px;border:1px solid #cfcbc3;border-radius:8px;overflow:hidden}
+.ltabs button{flex:1;border:none;background:#fff;padding:9px 6px;font-size:13.5px;font-weight:600;color:#555}
+.ltabs button.on{background:var(--ink);color:#fff}
+.bk{display:flex;align-items:center;gap:8px;padding:9px 8px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+.bk:hover{background:#f5f4f1}
+.bk.isnext{background:#EAF6EF;border-color:#b8dfc7}
+.bk .n{font:600 11px Inter,sans-serif;color:#888;width:20px;text-align:right;flex:none}
+.bk .tx{flex:1;min-width:0}
+.bk .tt{font-family:Lora,Georgia,serif;font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk .by{font-size:11.5px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk .cp{border:1px solid #cfcbc3;background:#fff;border-radius:6px;font-size:12px;padding:5px 9px;flex:none;min-height:30px}
+.bk .cp:hover{background:#eef3fa;border-color:var(--ink-line)}
+.bankdone{margin:10px 8px;font-size:12.5px;color:#15803d;font-weight:600}
+.oi .nexttag{font:700 10px Inter,sans-serif;background:#15803d;color:#fff;border-radius:4px;padding:2px 6px;letter-spacing:.04em}
+.oi.isnext{background:#EAF6EF;border-color:#b8dfc7}
+.page.pastehere .pa .pbody{outline:3px dashed #15803d;outline-offset:6px;min-height:1in}
+.page.pastehere .needs{font-size:1.15em;color:#15803d;font-weight:600}
 .overflowmark{position:absolute;left:0;right:0;border-top:2px dashed #d64545;pointer-events:none}
 .overflowmark span{position:absolute;right:4px;top:2px;font:600 10px Inter,sans-serif;color:#d64545;background:#fff;padding:0 4px}
 
@@ -318,12 +349,14 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
   <div class="work">
     <div class="outline">
-      <div class="hd">BOOK OUTLINE</div>
-      <div class="sub">Drag poems to reorder them.</div>
+      <div class="ltabs"><button id="ltBank" onclick="setLeft('bank')">Poem bank</button><button id="ltOut" onclick="setLeft('outline')">Book outline</button></div>
+      <div class="sub" id="lsub"></div>
+      <div class="olist" id="bank"></div>
       <div class="olist" id="olist"></div>
       <div id="onote"></div>
     </div>
     <div class="desk" id="desk">
+      <div id="nextbar"></div>
       <div class="spreads" id="spreads"></div>
       <div id="checkView" class="hidden"></div>
       <div id="publishView" class="hidden"></div>
@@ -339,7 +372,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 
 <script>
 'use strict';
-const APP_VERSION='Dec 8 · bylines';
+const APP_VERSION='Dec 9 · poem bank';
 /* ════════════════════════════════════════════════════════════════════
    Poetry Book Maker — a Word-style editor on top of the KDP rules
    used by the classic formatter (index.html). Same margins, same
@@ -706,6 +739,9 @@ function renderSpreads(){
   sc.innerHTML=h;
   $('desk').scrollTop=keep;
   markSelectedPages();
+  renderNextBar();
+  // keep the poem you just pasted in view
+  if(justFilled){const pg=document.querySelector(`#spreads .page[data-item="${justFilled}"]`);if(pg){pg.scrollIntoView({block:'start'});$('desk').scrollTop-=($('nextbar').offsetHeight+16);}}
 }
 function markSelectedPages(){document.querySelectorAll('#spreads .page').forEach(p=>p.classList.toggle('selpage',!!selId&&p.dataset.item===selId));}
 function statusOf(it){
@@ -721,13 +757,14 @@ function renderOutline(){
   book.items.forEach(it=>{if(it.kind==='section')cur=it.id;else counts[cur]=(counts[cur]||0)+1;});
   book.items.forEach((it,i)=>{
     if(it.kind==='section'){h+=`<div class="oi sec ${it.id===selId?'sel':''}" draggable="true" data-id="${it.id}"><span class="t">${esc(it.title)}</span><span class="a">${counts[it.id]||0}</span></div>`;}
-    else{const st=statusOf(it);h+=`<div class="oi ${it.id===selId?'sel':''}" draggable="true" data-id="${it.id}" title="${esc(it.title)}"><span class="dot ${st}"></span><span class="t">${esc(it.title)}</span><span class="a">${esc(shortName(it.author||it.username))}</span></div>`;}
+    else{const st=statusOf(it),nx=it.id===targetId();h+=`<div class="oi ${it.id===selId?'sel':''} ${nx?'isnext':''}" draggable="true" data-id="${it.id}" title="${esc(it.title)}"><span class="dot ${st}"></span><span class="t">${esc(it.title)}</span>${nx?'<span class="nexttag">NEXT</span>':`<span class="a">${esc(shortName(it.author||it.username))}</span>`}</div>`;}
   });
   if(!book.items.length)h='<div style="padding:12px;font-size:13px;color:#666;line-height:1.5">No poems yet. Click <b>New poem</b>, or use <b>Add poems</b> to bring them in from release forms or Word files.</div>';
   el.innerHTML=h;
   const need=book.items.filter(x=>x.kind==='poem'&&!hasText(x)).length;
-  const poems=book.items.filter(x=>x.kind==='poem'),done=poems.length-need;
-  $('onote').innerHTML=need?`<div class="onote"><b>${done} of ${poems.length}</b> poems have their text. ${need} to go.<div style="display:flex;gap:6px;margin-top:8px"><button class="btn primary" style="min-height:32px;padding:4px 12px;text-decoration:none;color:#fff" onclick="nextMissing()">Next poem →</button><button class="btn" style="min-height:32px;padding:4px 10px;text-decoration:none;color:var(--text)" onclick="copyTodo()">Copy the list</button></div></div>`:'';
+  $('onote').innerHTML='';
+  renderBank();
+  renderNextBar();
 }
 function shortName(n){n=String(n||'').trim();if(!n)return'';const p=n.split(/\s+/);return p.length>1?p[0][0]+'. '+p[p.length-1]:n;}
 function renderSide(){
@@ -791,6 +828,7 @@ function setTab(t){
 
 // ── Editing actions ────────────────────────────────────────────────────
 function select(id,scroll){
+  if(id!==selId)justFilled=null;
   selId=id;renderOutline();renderSide();renderStatus();markSelectedPages();
   if(scroll){
     if(curTab==='check'||curTab==='publish')setTab('home');
@@ -835,14 +873,70 @@ function setOpt(k,v){book.opts[k]=v;mcache.clear();changed();}
 function zoomBy(d){zoom=Math.min(2,Math.max(.4,Math.round((zoom+d)*10)/10));render();}
 function zoomFit(){const w=$('desk').clientWidth-60;const g=LAYOUT||geom();zoom=Math.max(.4,Math.min(2,Math.floor((w/(g.tw*2*PX))*20)/20));render();}
 function jumpFirstMissing(){nextMissing();}
+// ── Poem bank: the poems still waiting for their text, easy to copy ─────
+let leftTab=null;
+function setLeft(t){leftTab=t;renderOutline();}
+function renderBank(){
+  const miss=missingList(), poems=book.items.filter(x=>x.kind==='poem');
+  const tab=leftTab||(miss.length?'bank':'outline');
+  $('ltBank').classList.toggle('on',tab==='bank');$('ltOut').classList.toggle('on',tab==='outline');
+  $('ltBank').textContent=`Poem bank (${miss.length})`;
+  $('bank').classList.toggle('hidden',tab!=='bank');$('olist').classList.toggle('hidden',tab!=='outline');
+  $('lsub').textContent=tab==='bank'?'Poems waiting for their text. Copy a title, find it on Neopoet, paste the poem in.':'Drag poems to reorder them.';
+  if(tab!=='bank')return;
+  const tid=targetId();
+  $('bank').innerHTML=(miss.length?miss.map((p,i)=>`<div class="bk ${p.id===tid?'isnext':''}" data-bank="${p.id}"><span class="n">${i+1}</span><div class="tx"><div class="tt">${esc(p.title)}</div><div class="by">${esc(bylineOf(p))}</div></div>${p.id===tid?'<span class="nexttag">NEXT</span>':''}<button class="cp" data-copy="${p.id}" title="Copy the title">Copy</button></div>`).join('')
+    :`<div class="bankdone">✓ Every poem has its text.</div>`)+(poems.length-miss.length&&miss.length?`<div class="bankdone">✓ ${poems.length-miss.length} already done</div>`:'');
+}
+document.addEventListener('click',e=>{
+  const cp=e.target.closest&&e.target.closest('[data-copy]');
+  if(cp){e.stopPropagation();copyTitle(cp.dataset.copy);const r=cp.closest('[data-bank]');if(r){justFilled=null;selId=r.dataset.bank;render();goTarget();}return;}
+  const bk=e.target.closest&&e.target.closest('[data-bank]');
+  if(bk){justFilled=null;selId=bk.dataset.bank;render();goTarget();}
+},true);
+// ── "Fill in the poems" bar: one poem at a time ─────────────────────────
+let justFilled=null; // the poem you just pasted into, so "Done, next" shows
+function missingList(){return book.items.filter(x=>x.kind==='poem'&&!hasText(x));}
+function targetId(){
+  if(!book)return null;
+  const sel=selItem();
+  if(sel&&sel.kind==='poem'&&(!hasText(sel)||sel.id===justFilled))return sel.id;
+  const list=missingList();if(!list.length)return null;
+  const cur=selId?findIdx(selId):-1;
+  return (list.find(x=>findIdx(x.id)>cur)||list[0]).id;
+}
+function renderNextBar(){
+  const el=$('nextbar');if(!el)return;
+  if(curTab==='check'||curTab==='publish'){el.innerHTML='';return;}
+  const poems=book.items.filter(x=>x.kind==='poem');
+  const miss=missingList();
+  if(!poems.length){el.innerHTML='';return;}
+  if(!miss.length&&!justFilled){el.innerHTML=`<div class="nextbar alldone"><div class="who"><div class="t" style="color:#15803d">✓ All ${poems.length} poems have their text</div><div class="b">Next: look at the <b>Check</b> tab, then <b>Publish</b>.</div></div><div class="acts"><button class="go" onclick="setTab('check')">Go to Check →</button></div></div>`;return;}
+  const id=targetId();const it=book.items.find(x=>x.id===id);if(!it){el.innerHTML='';return;}
+  const done=poems.length-miss.length;
+  const filled=hasText(it);
+  const num=poems.indexOf(it)+1;
+  el.innerHTML=`<div class="nextbar">
+    <div class="count"><b>${done} of ${poems.length}</b>done</div>
+    <div class="who"><div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#15803d">${filled?'JUST PASTED':'NOW DOING'} · POEM ${num}</div><div class="t">${esc(it.title)}</div><div class="b">${esc(bylineOf(it))}</div></div>
+    ${filled?`<div class="steps">Check it looks right on the page.<br>Then click the green button.</div>`
+      :`<div class="steps"><b>1.</b> Find this poem on Neopoet <button class="btn" style="min-height:26px;padding:1px 8px;font-size:12px" onclick="copyTitle('${it.id}')">Copy title</button><br><b>2.</b> Copy the poem<br><b>3.</b> Click the green box on the page and paste (Ctrl+V)</div>`}
+    <div class="acts">${filled?`<button class="go" onclick="doneNext()">✓ Done, next poem →</button>`:`<button class="go blue" onclick="goTarget()">Show me the page</button><button class="btn" onclick="skipTarget()">Skip for now</button>`}</div>
+  </div>`;
+  document.querySelectorAll('#spreads .page').forEach(p=>p.classList.toggle('pastehere',p.dataset.item===id&&!filled));
+}
+function goTarget(){const id=targetId();if(!id)return;select(id,true);setTimeout(()=>{const b=document.querySelector(`#spreads .page[data-item="${id}"] .pbody`);if(b)b.focus();},450);}
+function doneNext(){justFilled=null;const list=missingList();if(!list.length){selId=null;render();toast('All poems have their text ✓');return;}const cur=selId?findIdx(selId):-1;const nxt=list.find(x=>findIdx(x.id)>cur)||list[0];selId=nxt.id;render();goTarget();}
+function skipTarget(){const list=missingList();const cur=findIdx(targetId());const nxt=list.find(x=>findIdx(x.id)>cur)||list[0];if(nxt){selId=nxt.id;render();goTarget();}}
+async function copyTitle(id){const it=book.items.find(x=>x.id===id);try{await navigator.clipboard.writeText(it.title);toast('Copied “'+it.title+'”. Paste it into the Neopoet search.');}catch(e){toast(it.title);}}
 // go to the next poem (after the one selected) that still needs its text — the list you just follow
 function nextMissing(){
-  const list=book.items.filter(x=>x.kind==='poem'&&!hasText(x));
+  justFilled=null;
+  const list=missingList();
   if(!list.length){toast('Every poem has its text ✓');return;}
   const cur=selId?findIdx(selId):-1;
-  const nxt=list.find(x=>findIdx(x.id)>cur)||list[0];
-  select(nxt.id,true);
-  setTimeout(()=>{const b=document.querySelector(`#spreads .page[data-item="${nxt.id}"] .pbody`);if(b){b.focus();}},450);
+  const n=list.find(x=>findIdx(x.id)>cur)||list[0];
+  selId=n.id;render();goTarget();
 }
 async function copyTodo(){
   const list=book.items.filter(x=>x.kind==='poem'&&!hasText(x));
@@ -1035,6 +1129,7 @@ function commitEdit(ce){
     if(!hasText(it))it.lines=trimLines(newLines);
     else{const all=it.lines.slice();all.splice(from,to-from,...newLines);it.lines=trimLines(all);}
     if(!it.lines.length)it.lines=[''];
+    if(hasText(it))justFilled=it.id;
     changed({quiet:true});
   }
 }
@@ -1165,7 +1260,7 @@ function addYearShuffled(){
   picks.forEach(f=>book.items.push({id:uid(),kind:'poem',title:f.title,author:f.author||f.username,username:f.username||'',location:f.location||'',lines:[''],align:'left',addedAt:new Date().toISOString()}));
   document.querySelector('.scrim').remove();
   selId=null;changed();
-  toast(`Added ${picks.length} poems from ${y} in a random order. Click “Next poem” to start.`,5000);
+  toast(`Added ${picks.length} poems from ${y} in a random order. Follow the green bar at the top.`,5000);
   nextMissing();
 }
 async function openBacklogDialog(){
