@@ -637,8 +637,11 @@ function buildPages(g){
     }
     return out;
   };
+  // The book's first page of poems always opens on a right-hand page.
+  if(pages.length%2===1)pages.push({kind:'blank'});
+  let started=false;
   const items=book.items.slice(), done=new Set();
-  const place=(it,pp)=>{pp.forEach(p=>pages.push({...p,section}));done.add(it.id);};
+  const place=(it,pp)=>{pp.forEach(p=>pages.push({...p,section}));done.add(it.id);started=true;};
   for(let k=0;k<items.length;k++){
     const it=items[k];if(done.has(it.id))continue;
     if(it.kind==='section'){
@@ -646,13 +649,14 @@ function buildPages(g){
       if(pages.length%2===1)pages.push({kind:'blank'}); // sections always open on a right-hand page
       pages.push({kind:'section',id:it.id,title:it.title});
       if(o.startRight)pages.push({kind:'blank'});
-      done.add(it.id);continue;
+      done.add(it.id);started=true;continue;
     }
     if(o.startRight&&pages.length%2===1)pages.push({kind:'blank'});
     const pp=split(it);
     // a poem on two pages should open on a left page, so both halves face each other.
     // Bring the next one-page poem forward to fill the right page instead of leaving it blank.
-    if(o.facing!==false&&!o.startRight&&pp.length===2&&pages.length%2===0){
+    // (Never for the very first poem: the book's first poem page must be a right-hand page.)
+    if(started&&o.facing!==false&&!o.startRight&&pp.length===2&&pages.length%2===0){
       let filled=false;
       for(let q=k+1;q<items.length&&items[q].kind!=='section';q++){
         const nx=items[q];if(done.has(nx.id))continue;
