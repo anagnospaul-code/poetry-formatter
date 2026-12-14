@@ -1719,7 +1719,7 @@ function printBook(){
 }
 window.addEventListener('afterprint',()=>{$('printRoot').innerHTML='';});
 function writeShared(){try{localStorage.setItem(SHARED_BOOK_KEY,JSON.stringify({title:book.title,author:book.author,trim:book.trim,pages:PAGES.length,updated:Date.now()}));}catch(e){}}
-function openCover(){writeShared();window.open('cover.html','_blank');}
+function openCover(){writeShared();window.open('easycover.html','_blank');}
 
 // EPUB: a tiny zip writer (no compression needed) so this works offline
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();

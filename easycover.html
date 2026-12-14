@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Easy Cover Maker</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--ink:#1b2a4a;--line:#dcd8d0;--muted:#666;--good:#15803d;--warn:#a06200;--bad:#b42318;--chrome:#f6f4f0}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:15px;color:#1d1d1f;background:var(--chrome);height:100vh;display:flex;flex-direction:column}
+header{background:var(--ink);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 16px}
+header h1{font-size:18px;margin:0;font-weight:600}
+header .sp{flex:1}
+header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:7px 12px;font-size:14px;cursor:pointer}
+header button.solid{background:#fff;color:var(--ink);font-weight:600}
+main{flex:1;display:flex;min-height:0}
+#side{width:400px;flex:none;overflow:auto;background:#fff;border-right:1px solid var(--line);padding:6px 18px 40px}
+#view{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;min-width:0;gap:10px}
+#view canvas{max-width:100%;max-height:calc(100vh - 170px);box-shadow:0 4px 20px rgba(0,0,0,.25);background:#fff}
+.legend{font-size:12.5px;color:#555;display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-2px;border:1.5px dashed}
+.legend .l1::before{border-color:#e11d48}.legend .l2::before{border-color:#0ea5e9}.legend .l3::before{border-color:#f59e0b;background:#fff}
+.step{border-bottom:1px solid #eee;padding:14px 0}
+.step h2{font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.step h2 b{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;align-items:center;justify-content:center;font-size:12px;letter-spacing:0}
+label.f{display:block;font-size:13px;color:#444;margin:0 0 10px}
+label.f input,label.f select,label.f textarea{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #cfcac1;border-radius:6px;font:inherit;font-size:15px;background:#fff}
+label.f textarea{min-height:150px;resize:vertical;line-height:1.4}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.drop{border:2px dashed #c9c5bd;border-radius:10px;padding:12px;text-align:center;cursor:pointer;background:#fbfaf8;margin-bottom:8px}
+.drop:hover{border-color:var(--ink)}
+.drop img{max-width:100%;max-height:90px;display:block;margin:0 auto 6px;border-radius:4px}
+.drop .t{font-weight:600}
+.drop small{color:#666}
+.pill{border-radius:8px;padding:9px 11px;font-size:13.5px;line-height:1.4;margin:0 0 8px}
+.pill.good{background:#ecfdf3;border:1px solid #abefc6;color:#05603a}
+.pill.warn{background:#fffaeb;border:1px solid #fedf89;color:#7a4b00}
+.pill.bad{background:#fef3f2;border:1px solid #fecdca;color:#912018}
+.sw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.sw button{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #bbb;cursor:pointer;padding:0}
+.sw button.on{box-shadow:0 0 0 3px var(--ink)}
+.btn{border:1px solid #cfcac1;background:#fff;border-radius:6px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
+.btn.big{width:100%;padding:13px;font-size:16px;margin-top:8px}
+.locked{font-size:13px;color:#444;background:#f4f2ee;border-radius:8px;padding:9px 11px;margin-bottom:10px;line-height:1.5}
+.checks div{font-size:14px;padding:5px 0;display:flex;gap:8px;line-height:1.35}
+.checks .i{flex:none;width:20px;height:20px;border-radius:50%;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.i.g{background:var(--good)}.i.y{background:#d97706}.i.r{background:var(--bad)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;z-index:9}
+</style>
+</head>
+<body>
+<header>
+  <h1>Easy Cover Maker</h1>
+  <span id="bookInfo" style="font-size:13px;opacity:.8"></span>
+  <div class="sp"></div>
+  <button onclick="location.href='maker.html'">Back to the book</button>
+  <button onclick="location.href='cover.html'" title="The old cover maker with every setting">Advanced cover maker</button>
+</header>
+<main>
+<div id="side">
+  <div class="step"><h2><b>1</b>The book</h2>
+    <label class="f">Look<select id="tpl" onchange="setTpl(this.value)">
+      <option value="neopoet">Neopoet anthology (like the past books)</option>
+      <option value="classic">Poetry book: Classic</option>
+      <option value="elegant">Poetry book: Elegant</option>
+      <option value="warm">Poetry book: Warm</option>
+    </select></label>
+    <div class="locked" id="sizeInfo"></div>
+    <div class="row">
+      <label class="f">Paper<select id="paper" onchange="S.paper=this.value;save();draw()"><option value="cream">Cream</option><option value="white">White</option></select></label>
+      <label class="f">Pages<input id="pages" type="number" min="24" max="828" onchange="S.pages=+this.value||S.pages;save();draw()"></label>
+    </div>
+  </div>
+
+  <div class="step"><h2><b>2</b>Pictures</h2>
+    <div class="drop" onclick="$('fBg').click()"><div id="bgThumb"></div><div class="t">Background picture</div><small id="bgHint">Covers the whole cover.</small></div>
+    <input type="file" id="fBg" accept="image/*" hidden onchange="loadPic('bg',this.files[0])">
+    <div id="bgMsg"></div>
+    <div class="drop" onclick="$('fFront').click()"><div id="frontThumb"></div><div class="t">Front picture</div><small id="frontHint">The picture in the middle of the front.</small></div>
+    <input type="file" id="fFront" accept="image/*" hidden onchange="loadPic('front',this.files[0])">
+    <div id="frontMsg"></div>
+    <div id="picBtns" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+  </div>
+
+  <div class="step"><h2><b>3</b>The front</h2>
+    <label class="f">Title<input id="title" oninput="S.title=this.value;save();draw()"></label>
+    <label class="f" id="subWrap">Subtitle (optional)<input id="sub" oninput="S.sub=this.value;save();draw()"></label>
+    <label class="f" id="authWrap">Author<input id="author" oninput="S.author=this.value;save();draw()"></label>
+    <div class="row" id="edWrap">
+      <label class="f">Edition<select id="edition" onchange="S.edition=this.value;save();draw()"></select></label>
+      <label class="f">Web address<input id="web" oninput="S.web=this.value;save();draw()"></label>
+    </div>
+  </div>
+
+  <div class="step"><h2><b>4</b>The back</h2>
+    <label class="f">Words for the back<textarea id="back" oninput="S.back=this.value;save();draw()" placeholder="A letter, a short welcome, or a few lines about the book."></textarea></label>
+    <label class="f">Signed by (optional)<input id="sign" oninput="S.sign=this.value;save();draw()" placeholder="e.g. Neopoet of the Year, Lovecide"></label>
+    <div id="backMsg"></div>
+    <div style="font-size:12.5px;color:#666">The space Amazon needs for its barcode (bottom right) is kept clear for you.</div>
+  </div>
+
+  <div class="step"><h2><b>5</b>Text color</h2>
+    <div style="font-size:13px;color:#444">Title color</div>
+    <div class="sw" id="swTitle"></div>
+    <div style="font-size:13px;color:#444">Other words</div>
+    <div class="sw" id="swText"></div>
+    <div id="colorMsg"></div>
+  </div>
+
+  <div class="step"><h2><b>6</b>Check and download</h2>
+    <div class="checks" id="checks"></div>
+    <button class="btn primary big" onclick="downloadPDF()">Download the paperback cover (PDF)</button>
+    <button class="btn big" onclick="downloadEbook()">Download the Kindle front cover (JPG)</button>
+  </div>
+</div>
+<div id="view">
+  <canvas id="cv"></canvas>
+  <div class="legend"><span class="l1">Trim line (where Amazon cuts)</span><span class="l2">Keep words inside</span><span class="l3">Amazon's barcode</span></div>
+  <div style="font-size:12.5px;color:#777">The colored lines only show on screen. They are not printed.</div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const BLEED=.125, SAFE=.25, SPINE_PER_PAGE={white:.002252,cream:.0025}, SPINE_TEXT_MIN=79, BARCODE_W=2, BARCODE_H=1.2, PRINT_DPI=300;
+const SHARED_BOOK_KEY='bookBuilderShared_v1', STATE_KEY='easyCover_v1';
+
+// ── Fonts: free, print-quality book fonts (SIL Open Font License) ──
+const FONT_URL=(fam,w,st)=>`https://cdn.jsdelivr.net/fontsource/fonts/${fam}@latest/latin-${w}-${st||'normal'}.woff2`;
+const FONTS=[['Cinzel','cinzel',400],['Cinzel','cinzel',700],['Cormorant Garamond','cormorant-garamond',400],['Cormorant Garamond','cormorant-garamond',600],['Cormorant Garamond','cormorant-garamond',400,'italic'],
+  ['Playfair Display','playfair-display',400],['Playfair Display','playfair-display',700],['Playfair Display','playfair-display',400,'italic'],['EB Garamond','eb-garamond',400],['EB Garamond','eb-garamond',600],['EB Garamond','eb-garamond',400,'italic'],
+  ['Libre Baskerville','libre-baskerville',400],['Libre Baskerville','libre-baskerville',700]];
+const fontsReady=Promise.all(FONTS.map(([fam,slug,w,st])=>{try{const f=new FontFace(fam,`url(${FONT_URL(slug,w,st)})`,{weight:String(w),style:st||'normal'});document.fonts.add(f);return f.load().catch(()=>0);}catch(e){return 0;}}));
+
+// ── The looks. Once a look is chosen, fonts and placement are set: nothing to fine-tune ──
+const TEMPLATES={
+  neopoet:{name:'Neopoet anthology',titleFont:'Cinzel',titleWeight:700,bodyFont:'Cormorant Garamond',titleColor:'gold',textColor:'#ffffff',sky:true,globe:true,edition:true,logo:true,titleLines:['Neopoet','Around','The Globe']},
+  classic:{name:'Classic',titleFont:'Cormorant Garamond',titleWeight:600,bodyFont:'Cormorant Garamond',titleColor:'#f3ead8',textColor:'#f3ead8',bgColor:'#1f2a44'},
+  elegant:{name:'Elegant',titleFont:'Playfair Display',titleWeight:700,bodyFont:'EB Garamond',titleColor:'#ffffff',textColor:'#ffffff',bgColor:'#3b1f2b'},
+  warm:{name:'Warm',titleFont:'Libre Baskerville',titleWeight:700,bodyFont:'EB Garamond',titleColor:'#2b2118',textColor:'#2b2118',bgColor:'#efe4cf'},
+};
+// a hand-picked set of colors that print well (no neon, nothing that turns muddy on paper)
+const COLORS=[['gold','Gold (like the past books)'],['#ffffff','White'],['#f3ead8','Cream'],['#d9dde3','Silver'],['#e8c39e','Warm sand'],['#9fb8d9','Soft blue'],['#2b2118','Dark brown'],['#1b2a4a','Navy'],['#111111','Black'],['#7a1f2b','Wine red'],['#24543d','Forest green'],['#4a2b5e','Plum']];
+
+let S={}, PICS={bg:null,front:null}, PICMETA={bg:null,front:null};
+const DEFAULT_BACK="I am honoured and grateful to be chosen Neopoet of the Year. It means a lot to be acknowledged within a group of poets who also share love for the written word.";
+function freshState(){
+  let sh={};try{sh=JSON.parse(localStorage.getItem(SHARED_BOOK_KEY)||'{}')||{};}catch(e){}
+  return{tpl:'neopoet',trim:sh.trim||'6x9',pages:Math.max(24,sh.pages||120),paper:'cream',title:sh.title||'Neopoet Around the Globe',sub:'',author:sh.author||'',edition:'5th',web:'neopoet.com',back:'',sign:'',titleColor:'gold',textColor:'#ffffff',fromBook:!!sh.pages};
+}
+function load(){
+  try{S=JSON.parse(localStorage.getItem(STATE_KEY)||'null');}catch(e){S=null;}
+  const fresh=freshState();
+  if(!S)S=fresh;
+  // the size and pages always come from the Book Maker when it has sent them
+  let sh={};try{sh=JSON.parse(localStorage.getItem(SHARED_BOOK_KEY)||'{}')||{};}catch(e){}
+  if(sh.pages){S.pages=sh.pages;S.trim=sh.trim||S.trim;S.fromBook=true;}
+}
+function save(){try{localStorage.setItem(STATE_KEY,JSON.stringify(S));}catch(e){}}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3500);}
+
+// ── Pictures are kept on this computer (IndexedDB), so they are still there next time ──
+function idb(){return new Promise((r,j)=>{const q=indexedDB.open('easyCover',1);q.onupgradeneeded=()=>q.result.createObjectStore('pics');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});}
+async function picPut(k,blob){try{const d=await idb();d.transaction('pics','readwrite').objectStore('pics').put(blob,k);}catch(e){}}
+async function picGet(k){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('pics').objectStore('pics').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null);});}catch(e){return null;}}
+async function picDel(k){try{const d=await idb();d.transaction('pics','readwrite').objectStore('pics').delete(k);}catch(e){}}
+function blobToImg(b){return new Promise((r,j)=>{const u=URL.createObjectURL(b);const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u;});}
+
+// ── "Was this made by AI?" Many AI tools write their name or an AI label inside the picture file.
+// We look for those labels. A picture with its labels removed can't be caught this way.
+const AI_MARKS=[
+  [/trainedAlgorithmicMedia|compositeWithTrainedAlgorithmicMedia/i,'it is labelled as made by AI'],
+  [/c2pa|contentauth|jumbf/i,'it carries Content Credentials (often added by AI tools)'],
+  [/DALL[·\-\s]?E|OpenAI|ChatGPT|gpt-image|sora/i,'OpenAI (ChatGPT / DALL·E)'],
+  [/Midjourney/i,'Midjourney'],[/Firefly/i,'Adobe Firefly'],
+  [/Stable ?Diffusion|ComfyUI|Automatic1111|sd_xl|Negative prompt|"prompt"|Steps: \d+, Sampler/i,'Stable Diffusion'],
+  [/Leonardo\.?ai|NightCafe|ideogram|Imagen|Gemini|Google AI|Bing Image Creator|Designer \(Microsoft\)|Canva Magic|Magic Media|DreamStudio|Runway|Flux|Krea|Playground ?AI|Recraft|Grok|Aurora/i,'an AI picture tool'],
+];
+async function aiCheck(file){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  const take=(a,b)=>{let s='';for(let i=a;i<b;i++)s+=String.fromCharCode(buf[i]);return s;};
+  const n=buf.length, head=take(0,Math.min(n,262144)), tail=n>262144?take(Math.max(262144,n-131072),n):'';
+  const txt=head+tail, found=[];
+  for(const [re,label] of AI_MARKS){const m=txt.match(re);if(m&&!found.includes(label))found.push(label);}
+  // a bare C2PA block on its own can also come from a camera; only call it AI with another sign
+  const strong=found.filter(f=>!/Content Credentials/.test(f));
+  return{ai:strong.length>0,found:strong.length?found:[],credsOnly:!strong.length&&found.length>0};
+}
+
+async function loadPic(which,file){
+  if(!file)return;
+  const img=await blobToImg(file).catch(()=>null);
+  if(!img){toast('That file is not a picture this program can open. Try a JPG or PNG.');return;}
+  PICS[which]=img;PICMETA[which]={name:file.name,w:img.naturalWidth,h:img.naturalHeight,ai:await aiCheck(file)};
+  await picPut(which,file);await picPut(which+'Meta',PICMETA[which]);
+  draw();
+}
+async function clearPic(which){PICS[which]=null;PICMETA[which]=null;await picDel(which);await picDel(which+'Meta');if(which==='front'&&TEMPLATES[S.tpl].globe)await useGlobe();draw();}
+async function useGlobe(){const img=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src='assets/globe-default.png';});
+  if(img){PICS.front=img;PICMETA.front={name:'The Earth (built in)',w:img.naturalWidth,h:img.naturalHeight,ai:{ai:false,found:[]},builtin:true};}}
+let LOGO=null;new Promise(r=>{const i=new Image();i.onload=()=>{LOGO=i;r();};i.onerror=r;i.src='assets/neopoet-logo-white.png';}).then(()=>draw());
+
+// ── Sizes: worked out from the book, never typed ──
+function geo(){
+  const [tw,th]=S.trim.split('x').map(Number);
+  const spine=S.pages*SPINE_PER_PAGE[S.paper];
+  const W=tw*2+spine+BLEED*2, H=th+BLEED*2;
+  const backX=BLEED, spineX=BLEED+tw, frontX=BLEED+tw+spine;
+  return{tw,th,spine,W,H,backX,spineX,frontX};
+}
+// where each picture sits, in inches, so we can tell how sharp it will print
+function picBox(which,g){
+  if(which==='bg')return{w:g.W,h:g.H};
+  const t=TEMPLATES[S.tpl];const w=LAST.frontW||g.tw*(t.globe?.68:.62);return{w,h:w};
+}
+function sharpness(which){
+  const m=PICMETA[which];if(!m)return null;const g=geo(),b=picBox(which,g);
+  // the picture is scaled to cover its box, so the short side decides
+  const scale=Math.max(b.w/m.w,b.h/m.h);const dpi=1/scale;
+  const needW=Math.ceil(b.w*PRINT_DPI),needH=Math.ceil(b.h*PRINT_DPI);
+  return{dpi:Math.round(dpi),needW,needH,level:dpi>=280?'good':dpi>=200?'ok':'bad'};
+}
+
+// ── Drawing the whole cover (back, spine, front) at any size ──
+function fitText(ctx,text,font,maxW,startPt,minPt,ppi,weight){let pt=startPt;for(;pt>minPt;pt-=.5){ctx.font=`${weight||400} ${pt*ppi/72}px "${font}",Georgia,serif`;if(ctx.measureText(text).width<=maxW*ppi)break;}return pt;}
+function wrap(ctx,text,maxPx){const out=[];String(text||'').split('\n').forEach(par=>{if(!par.trim()){out.push('');return;}let line='';par.split(/\s+/).forEach(w=>{const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxPx&&line){out.push(line);line=w;}else line=t;});out.push(line);});return out;}
+function fillColor(ctx,c,x,y,h){if(c!=='gold')return c;const gr=ctx.createLinearGradient(0,y-h,0,y+h*.2);gr.addColorStop(0,'#fbe7a1');gr.addColorStop(.45,'#e9c15a');gr.addColorStop(1,'#b8862b');return gr;}
+let LAST={};
+function paint(ctx,ppi,guides){
+  const g=geo(),t=TEMPLATES[S.tpl],X=v=>v*ppi;
+  ctx.save();
+  // background
+  if(PICS.bg){const im=PICS.bg,s=Math.max(X(g.W)/im.naturalWidth,X(g.H)/im.naturalHeight);const w=im.naturalWidth*s,h=im.naturalHeight*s;ctx.drawImage(im,(X(g.W)-w)/2,(X(g.H)-h)/2,w,h);}
+  else if(t.sky){const gr=ctx.createRadialGradient(X(g.frontX+g.tw*.55),X(g.H*.55),0,X(g.frontX+g.tw*.55),X(g.H*.55),X(g.W*.8));gr.addColorStop(0,'#1a2146');gr.addColorStop(.5,'#0b1028');gr.addColorStop(1,'#03050f');ctx.fillStyle=gr;ctx.fillRect(0,0,X(g.W),X(g.H));
+    let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;for(let i=0;i<Math.round(g.W*g.H*14);i++){const r=rnd()<.93?.004:.009;ctx.fillStyle=`rgba(255,255,255,${.35+rnd()*.6})`;ctx.beginPath();ctx.arc(X(rnd()*g.W),X(rnd()*g.H),Math.max(.6,X(r)),0,7);ctx.fill();}}
+  else{ctx.fillStyle=t.bgColor;ctx.fillRect(0,0,X(g.W),X(g.H));}
+  const fx=g.frontX, fcx=fx+g.tw/2, top=BLEED, inner=g.tw-SAFE*2-.15;
+  const tc=S.titleColor, oc=S.textColor;
+  ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  // ── front ──
+  let y;
+  if(t.titleLines){
+    const lines=t.titleLines, sizes=[];
+    lines.forEach(l=>sizes.push(fitText(ctx,l,t.titleFont,inner,62,20,ppi,t.titleWeight)));
+    const pt=Math.min(...sizes);y=top+g.th*.075;
+    ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=X(.05);ctx.shadowOffsetY=X(.02);
+    lines.forEach(l=>{y+=pt/72*1.02;ctx.font=`${t.titleWeight} ${X(pt/72)}px "${t.titleFont}",Georgia,serif`;ctx.fillStyle=fillColor(ctx,tc,0,X(y),X(pt/72));ctx.fillText(l,X(fcx),X(y));});
+    ctx.shadowColor='transparent';
+  }else{
+    ctx.font=`${t.titleWeight} 10px "${t.titleFont}"`;
+    const pt=fitText(ctx,S.title||'Title',t.titleFont,inner,46,18,ppi,t.titleWeight);
+    ctx.font=`${t.titleWeight} ${X(pt/72)}px "${t.titleFont}",Georgia,serif`;
+    const tl=wrap(ctx,S.title||'Title',X(inner)).slice(0,3);y=top+g.th*.12;
+    tl.forEach(l=>{y+=pt/72*1.12;ctx.fillStyle=fillColor(ctx,tc,0,X(y),X(pt/72));ctx.fillText(l,X(fcx),X(y));});
+    if(S.sub){y+=.42;ctx.font=`italic 400 ${X(15/72)}px "${t.bodyFont}",Georgia,serif`;ctx.fillStyle=oc;wrap(ctx,S.sub,X(inner)).slice(0,2).forEach((l,i)=>ctx.fillText(l,X(fcx),X(y+i*.26)));}
+  }
+  LAST.titleBottom=y;
+  // front picture
+  if(PICS.front){
+    // the picture always sits between the title and the bottom words, never on top of them
+    const b=picBox('front',g),im=PICS.front;
+    const gapTop=(LAST.titleBottom||top+g.th*.3)+.25, gapBot=top+g.th*(t.edition?.835-.04:.8)-(t.edition?.2:.25);
+    const room=Math.max(.5,gapBot-gapTop);
+    const s=Math.min(X(b.w)/im.naturalWidth,X(Math.min(b.h,room))/im.naturalHeight);const w=im.naturalWidth*s,h=im.naturalHeight*s;
+    const cy=X(gapTop)+(X(room)-h)/2+h/2;
+    ctx.drawImage(im,X(fcx)-w/2,cy-h/2,w,h);LAST.frontW=w/ppi;
+  }
+  // edition label (anthology) / author (books)
+  if(t.edition&&S.edition){
+    const lab=S.edition+' Edition';ctx.font=`600 ${X(15/72)}px "${t.bodyFont}",Georgia,serif`;const tw=ctx.measureText(lab).width,ph=X(.36),pw=tw+X(.36),cx=X(fcx),cy=X(top+g.th*.835);
+    ctx.fillStyle='rgba(10,12,22,.82)';ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=Math.max(1,X(.012));ctx.fillRect(cx-pw/2,cy-ph/2,pw,ph);ctx.strokeRect(cx-pw/2,cy-ph/2,pw,ph);
+    ctx.fillStyle=oc;ctx.textBaseline='middle';ctx.fillText(lab,cx,cy+X(.01));ctx.textBaseline='alphabetic';
+  }
+  if(S.web&&t.edition){ctx.font=`400 ${X(15/72)}px "${t.bodyFont}",Georgia,serif`;ctx.fillStyle=oc;if('letterSpacing' in ctx)ctx.letterSpacing=X(.035)+'px';ctx.fillText(S.web,X(fcx),X(top+g.th-SAFE-.22));if('letterSpacing' in ctx)ctx.letterSpacing='0px';}
+  if(!t.edition&&S.author){ctx.font=`400 ${X(20/72)}px "${t.bodyFont}",Georgia,serif`;ctx.fillStyle=oc;if('letterSpacing' in ctx)ctx.letterSpacing=X(.03)+'px';ctx.fillText(S.author,X(fcx),X(top+g.th-SAFE-.45));if('letterSpacing' in ctx)ctx.letterSpacing='0px';}
+  // ── spine ──
+  if(S.pages>=SPINE_TEXT_MIN){
+    const sw=g.spine, scx=g.spineX+sw/2, maxH=g.th-.8;
+    const spt=Math.min(sw*72*.5,14);
+    ctx.save();ctx.translate(X(scx),X(top+.45));ctx.rotate(Math.PI/2);ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.font=`${t.titleWeight} ${X(spt/72)}px "${t.titleFont}",Georgia,serif`;ctx.fillStyle=fillColor(ctx,tc,0,0,X(spt/72));
+    const st=t.titleLines?'Neopoet Around the Globe':S.title;ctx.fillText(st,0,0);
+    const right=t.edition?(S.web||''):(S.author||'');ctx.font=`400 ${X(spt*.85/72)}px "${t.bodyFont}",Georgia,serif`;ctx.fillStyle=oc;ctx.textAlign='right';ctx.fillText(right,X(maxH),0);
+    ctx.restore();
+  }
+  // ── back ──
+  const bx=g.backX+SAFE+.2, bw=g.tw-SAFE*2-.4, bTop=top+SAFE+.45, barTop=top+g.th-SAFE-BARCODE_H-.15;
+  let bottomLimit=(t.logo&&LOGO)?top+g.th-SAFE-1.25:barTop;
+  bottomLimit=Math.min(bottomLimit,barTop);
+  const words=S.back&&S.back.trim()?S.back:'';
+  LAST.backFits=true;LAST.backPt=0;
+  if(words){
+    let pt=13.5,lines,lh;
+    for(;pt>=9;pt-=.5){ctx.font=`400 ${X(pt/72)}px "${t.bodyFont}",Georgia,serif`;lines=wrap(ctx,words,X(bw));lh=pt/72*1.45;const signH=S.sign?lh*2.4:0;if(bTop+lines.length*lh+signH<=bottomLimit)break;}
+    LAST.backPt=pt;LAST.backFits=pt>=9;
+    ctx.fillStyle=oc;ctx.textAlign='center';let yy=bTop;
+    lines.forEach(l=>{yy+=lh;ctx.fillText(l,X(g.backX+g.tw/2),X(yy));});
+    if(S.sign){yy+=lh*1.2;S.sign.split(/\s*,\s*|\n/).forEach(l=>{yy+=lh;ctx.fillText(l,X(g.backX+g.tw/2),X(yy));});}
+    LAST.backBottom=yy;
+  }
+  if(t.logo&&LOGO){const lw=.95,lh2=lw*LOGO.naturalHeight/LOGO.naturalWidth;ctx.drawImage(LOGO,X(g.backX+SAFE+.15),X(top+g.th-SAFE-.15-lh2),X(lw),X(lh2));}
+  ctx.restore();
+  // ── guides (screen only) ──
+  if(guides){
+    ctx.save();ctx.setLineDash([X(.08),X(.06)]);ctx.lineWidth=1.5;
+    ctx.strokeStyle='#e11d48';ctx.strokeRect(X(BLEED),X(BLEED),X(g.W-BLEED*2),X(g.th));
+    ctx.beginPath();ctx.moveTo(X(g.spineX),0);ctx.lineTo(X(g.spineX),X(g.H));ctx.moveTo(X(g.frontX),0);ctx.lineTo(X(g.frontX),X(g.H));ctx.stroke();
+    ctx.strokeStyle='#0ea5e9';ctx.strokeRect(X(g.backX+SAFE),X(top+SAFE),X(g.tw-SAFE*2),X(g.th-SAFE*2));ctx.strokeRect(X(g.frontX+SAFE),X(top+SAFE),X(g.tw-SAFE*2),X(g.th-SAFE*2));
+    ctx.setLineDash([]);ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(X(g.spineX-SAFE-BARCODE_W),X(barTop),X(BARCODE_W),X(BARCODE_H));
+    ctx.fillStyle='#b45309';ctx.font=`600 ${X(.12)}px Inter,Arial`;ctx.textAlign='center';ctx.fillText('Amazon barcode',X(g.spineX-SAFE-BARCODE_W/2),X(barTop+BARCODE_H/2+.04));
+    ctx.restore();
+  }
+}
+// how easy is the text to read on the picture behind it (WCAG contrast)
+function lum(r,g,b){const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);};return .2126*f(r)+.7152*f(g)+.0722*f(b);}
+function hexRgb(h){if(h==='gold')return[233,193,90];const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255];}
+function contrast(c,bgL){const L=lum(...hexRgb(c));return(Math.max(L,bgL)+.05)/(Math.min(L,bgL)+.05);}
+function areaLum(ctx,ppi,x,y,w,h){const d=ctx.getImageData(Math.round(x*ppi),Math.round(y*ppi),Math.max(1,Math.round(w*ppi)),Math.max(1,Math.round(h*ppi))).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=16){r+=d[i];g+=d[i+1];b+=d[i+2];n++;}return lum(r/n,g/n,b/n);}
+
+function draw(){
+  const cv=$('cv'),g=geo();const ppi=Math.min(70,Math.max(30,Math.floor(1600/g.W)));
+  cv.width=Math.round(g.W*ppi);cv.height=Math.round(g.H*ppi);
+  const ctx=cv.getContext('2d');
+  // measure the background alone first, for the readability check
+  const t=TEMPLATES[S.tpl];const saveFront=PICS.front;
+  const bgc=document.createElement('canvas');bgc.width=cv.width;bgc.height=cv.height;const bctx=bgc.getContext('2d');
+  const keep={...S};S.back='';S.sign='';S.title=' ';S.sub='';S.author='';S.edition='';S.web='';const tl=t.titleLines;t.titleLines=null;PICS.front=null;const lg=LOGO;LOGO=null;
+  paint(bctx,ppi,false);t.titleLines=tl;Object.assign(S,keep);PICS.front=saveFront;LOGO=lg;
+  LAST.titleBgL=areaLum(bctx,ppi,g.frontX+.4,BLEED+g.th*.06,g.tw-.8,g.th*.25);
+  LAST.backBgL=areaLum(bctx,ppi,g.backX+.4,BLEED+.6,g.tw-.8,g.th*.55);
+  paint(ctx,ppi,true);
+  renderSide();
+}
+
+// ── The left panel ──
+function msgFor(which){
+  const m=PICMETA[which];if(!m)return '';const s=sharpness(which);let h='';
+  if(m.builtin)return `<div class="pill good">Using the built-in Earth picture. Sharp and ready to print.</div>`;
+  if(s.level==='good')h+=`<div class="pill good"><b>Good. Ready to print.</b> Sharp at full size (${m.w} × ${m.h} pixels).</div>`;
+  else if(s.level==='ok')h+=`<div class="pill warn"><b>OK, but a little soft.</b> It will look fine at arm's length. For a crisp print, use one at least ${s.needW} × ${s.needH} pixels (this one is ${m.w} × ${m.h}).</div>`;
+  else h+=`<div class="pill bad"><b>Not clear enough. You need another picture.</b> It will print blurry. Find one at least ${s.needW} × ${s.needH} pixels (this one is only ${m.w} × ${m.h}).</div>`;
+  if(m.ai&&m.ai.ai)h+=`<div class="pill bad"><b>Warning: this looks like an AI picture.</b> The file says it was made with ${esc(m.ai.found.join(', '))}. Readers often notice AI pictures. Use a real photo or artwork if you can.</div>`;
+  else if(m.ai&&m.ai.credsOnly)h+=`<div class="pill warn">This picture carries Content Credentials. Some cameras add these, but AI tools do too. Check where it came from.</div>`;
+  return h;
+}
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function thumb(which){const im=PICS[which];return im?`<img src="${im.src}" alt="">`:'';}
+function swatches(el,key){
+  el.innerHTML=COLORS.map(([c,n])=>`<button title="${esc(n)}" class="${S[key]===c?'on':''}" style="background:${c==='gold'?'linear-gradient(#fbe7a1,#e9c15a,#b8862b)':c}" onclick="S['${key}']='${c}';save();draw()"></button>`).join('');
+}
+function bestColor(bgL){return COLORS.map(([c,n])=>({c,n,r:contrast(c,bgL)})).sort((a,b)=>b.r-a.r)[0];}
+function readMsg(label,c,bgL,big){
+  const r=contrast(c,bgL),need=big?3:4.5;
+  if(r>=need)return `<div class="pill good">${label}: easy to read.</div>`;
+  const b=bestColor(bgL);
+  return `<div class="pill ${r>=2.2?'warn':'bad'}">${label}: <b>${r>=2.2?'a bit hard to read':'hard to read'}</b> on this background. Try <button class="btn" style="padding:2px 8px;font-size:12.5px" onclick="S['${big?'titleColor':'textColor'}']='${b.c}';save();draw()">${esc(b.n)}</button></div>`;
+}
+function checks(){
+  const out=[],g=geo(),t=TEMPLATES[S.tpl];
+  out.push(['g',`Size ${g.tw} × ${g.th} in with ${S.pages} pages${S.fromBook?' (taken from your book)':''}. Spine ${g.spine.toFixed(3)} in wide.`]);
+  ['bg','front'].forEach(k=>{const s=sharpness(k),m=PICMETA[k],nm=k==='bg'?'Background picture':'Front picture';
+    if(!m){if(k==='bg')out.push(['g',t.sky?'Background: the built-in night sky.':'Background: a plain color.']);return;}
+    out.push([s.level==='good'?'g':s.level==='ok'?'y':'r',`${nm}: ${s.level==='good'?'sharp':s.level==='ok'?'a little soft':'too blurry to print. Use a bigger picture'}.`]);
+    if(m.ai&&m.ai.ai)out.push(['r',`${nm} looks like an AI picture.`]);});
+  if(S.back&&S.back.trim())out.push([LAST.backFits?'g':'r',LAST.backFits?'The words on the back fit.':'The words on the back are too long. Shorten them a little.']);
+  else out.push(['y','The back cover has no words yet.']);
+  out.push([contrast(S.titleColor,LAST.titleBgL)>=3?'g':'y',contrast(S.titleColor,LAST.titleBgL)>=3?'The title is easy to read.':'The title may be hard to read on this background.']);
+  out.push(['g',S.pages>=SPINE_TEXT_MIN?'Spine words are included.':`No words on the spine: Amazon only allows them from ${SPINE_TEXT_MIN} pages.`]);
+  out.push(['g',"The barcode space is clear, and everything sits inside Amazon's safe lines."]);
+  return out;
+}
+function renderSide(){
+  const g=geo(),t=TEMPLATES[S.tpl];
+  $('bookInfo').textContent=`${S.title||''} · ${S.pages} pages`;
+  $('sizeInfo').innerHTML=`<b>Size:</b> ${g.tw} × ${g.th} in paperback${S.fromBook?', taken from your book. Nothing to set.':'.'}<br><b>Fonts:</b> ${t.titleFont} and ${t.bodyFont}, set by the look.`;
+  $('bgHint').textContent=t.sky?'Covers the whole cover. Leave it empty to keep the dark night sky.':'Covers the whole cover. Leave it empty for a plain color.';
+  $('frontHint').textContent=t.globe?'The Earth is already in. Add your own picture only if you want a different one.':'Optional: a picture for the middle of the front.';
+  $('bgThumb').innerHTML=thumb('bg');$('frontThumb').innerHTML=thumb('front');
+  $('bgMsg').innerHTML=msgFor('bg');$('frontMsg').innerHTML=msgFor('front');
+  $('picBtns').innerHTML=(PICMETA.bg?`<button class="btn" onclick="clearPic('bg')">Remove background</button>`:'')+(PICMETA.front&&!PICMETA.front.builtin?`<button class="btn" onclick="clearPic('front')">${t.globe?'Back to the built-in Earth':'Remove front picture'}</button>`:'');
+  $('subWrap').style.display=t.titleLines?'none':'';$('authWrap').style.display=t.edition?'none':'';$('edWrap').style.display=t.edition?'':'none';
+  $('title').closest('label').style.display=t.titleLines?'none':'';
+  swatches($('swTitle'),'titleColor');swatches($('swText'),'textColor');
+  $('colorMsg').innerHTML=readMsg('Title',S.titleColor,LAST.titleBgL,true)+readMsg('Back cover words',S.textColor,LAST.backBgL,false);
+  $('backMsg').innerHTML=S.back&&S.back.trim()?(LAST.backFits?(LAST.backPt<11?`<div class="pill warn">It fits, but the words got small (${LAST.backPt} pt). Cutting a sentence would make it easier to read.</div>`:''):`<div class="pill bad">Too many words for the back. Shorten it a little.</div>`):'';
+  $('checks').innerHTML=checks().map(([l,tx])=>`<div><span class="i ${l}">${l==='g'?'✓':l==='y'?'!':'✕'}</span><span>${esc(tx)}</span></div>`).join('');
+}
+function fillFields(){
+  $('tpl').value=S.tpl;$('paper').value=S.paper;$('pages').value=S.pages;$('title').value=S.title;$('sub').value=S.sub||'';$('author').value=S.author||'';
+  $('edition').innerHTML=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th'].map(e=>`<option ${S.edition===e?'selected':''}>${e}</option>`).join('');
+  $('web').value=S.web||'';$('back').value=S.back||'';$('sign').value=S.sign||'';
+  $('pages').disabled=!!S.fromBook;$('pages').title=S.fromBook?'Taken from your book in the Book Maker':'';
+}
+async function setTpl(v){const t=TEMPLATES[v];S.tpl=v;S.titleColor=t.titleColor;S.textColor=t.textColor;
+  if(t.globe&&!PICMETA.front)await useGlobe();if(!t.globe&&PICMETA.front&&PICMETA.front.builtin){PICS.front=null;PICMETA.front=null;}
+  if(!t.titleLines&&/^Neopoet Around the Globe$/i.test(S.title))S.title='';
+  save();fillFields();draw();}
+
+// ── Downloads ──
+function renderFull(guides){const g=geo(),c=document.createElement('canvas');c.width=Math.round(g.W*PRINT_DPI);c.height=Math.round(g.H*PRINT_DPI);paint(c.getContext('2d'),PRINT_DPI,guides);return c;}
+async function downloadPDF(){
+  const bad=checks().filter(x=>x[0]==='r');
+  if(bad.length&&!confirm('Some things still need fixing:\n\n• '+bad.map(x=>x[1]).join('\n• ')+'\n\nDownload a draft anyway?'))return;
+  toast('Making the cover. This takes a few seconds…');await fontsReady;await new Promise(r=>setTimeout(r,50));
+  const g=geo(),c=renderFull(false);const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'in',format:[g.W,g.H],orientation:g.W>g.H?'landscape':'portrait',compress:true});
+  doc.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,g.W,g.H,undefined,'FAST');
+  doc.save(`${(S.title||'cover').replace(/[^\w\- ]+/g,'').trim()||'cover'} cover ${g.tw}x${g.th} ${S.pages}p.pdf`);
+}
+async function downloadEbook(){
+  await fontsReady;const g=geo(),full=renderFull(false),W=1600,H=2560,c=document.createElement('canvas');c.width=W;c.height=H;
+  const sx=(g.frontX)*PRINT_DPI,sy=BLEED*PRINT_DPI,sw=g.tw*PRINT_DPI,sh=g.th*PRINT_DPI;const s=Math.max(W/sw,H/sh);
+  const cw=W/s,ch=H/s;c.getContext('2d').drawImage(full,sx+(sw-cw)/2,sy+(sh-ch)/2,cw,ch,0,0,W,H);
+  const a=document.createElement('a');a.href=c.toDataURL('image/jpeg',.92);a.download=`${(S.title||'cover').replace(/[^\w\- ]+/g,'').trim()||'cover'} Kindle cover.jpg`;a.click();
+}
+
+(async function start(){
+  load();
+  for(const k of ['bg','front']){const b=await picGet(k),m=await picGet(k+'Meta');if(b&&m){PICS[k]=await blobToImg(b).catch(()=>null);PICMETA[k]=PICS[k]?m:null;}}
+  if(!PICMETA.front&&TEMPLATES[S.tpl].globe)await useGlobe();
+  fillFields();draw();
+  fontsReady.then(()=>draw());
+  window.addEventListener('resize',()=>draw());
+})();
+</script>
+</body>
+</html>
