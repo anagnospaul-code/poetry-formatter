@@ -873,6 +873,7 @@ function renderSide(){
     ${locPickerHtml(it)}
     <div style="font-size:12px;color:#666;margin:-4px 0 10px">Start typing a username, name or title: pick from the list. A known poet fills in the rest.</div>
     <label class="f">Section<select onchange="moveToSection('${it.id}',this.value)"><option value="">(no section)</option>${sections.map(s=>`<option value="${s.id}" ${curSec&&curSec.id===s.id?'selected':''}>${esc(s.title)}</option>`).join('')}</select></label>
+    <div class="f" style="margin-bottom:10px"><span>Move to page</span><div style="display:flex;gap:8px;margin-top:4px"><input id="mvPage" type="number" min="1" max="${PAGES.length}" placeholder="${PAGES.findIndex(p=>p.id===it.id)+1}" style="flex:1" onkeydown="if(event.key==='Enter')moveToPage('${it.id}',+this.value)"><button class="btn" onclick="moveToPage('${it.id}',+$('mvPage').value)">Move</button></div><div style="font-size:12px;color:#666;margin-top:4px">Type a page number. The other poems shift over by themselves, and Undo puts it back.</div></div>
     <div class="facts">${pagesFor?`Takes ${pagesFor} page${pagesFor>1?'s':''} (starts on page ${PAGES.findIndex(p=>p.id===it.id)+1})`:''}<br>${hasText(it)?`${it.lines.length} line${it.lines.length===1?'':'s'}`:''}${(()=>{const n=LAYOUT?longLines(it,LAYOUT):0;return n?`<br><span style="color:#a06200">${n} line${n>1?'s are':' is'} too long for the page and wrap${n>1?'':'s'}</span>`:'';})()}</div>`;
 }
 function renderStatus(){
@@ -935,6 +936,25 @@ function setAlign(a){const it=selItem();if(!it||it.kind!=='poem'){toast('Click a
 function fmt(cmd){document.execCommand(cmd);}
 function editField(id,f,v,quiet){const it=book.items.find(x=>x.id===id);if(!it)return;it[f]=v;mcache.clear();clearTimeout(editField.t);editField.t=setTimeout(()=>{changed();},500);}
 function sectionOf(id){let s=null;for(const it of book.items){if(it.kind==='section')s=it;if(it.id===id)return s;}return null;}
+// Move a poem so it starts at (or just after) a page number. Nothing else changes order.
+function moveToPage(id,n){
+  const it=book.items.find(x=>x.id===id);if(!it)return;
+  if(!n||n<1){toast('Type the page number you want it on.');return;}
+  paginate();const from=PAGES.findIndex(p=>p.id===id)+1;
+  if(n===from){toast('It is already on page '+n+'.');return;}
+  bkSave(true);
+  // the first poem or section that starts on page n or later is where it goes
+  let target=null;
+  for(let k=n-1;k<PAGES.length;k++){const p=PAGES[k];if((p.kind==='poem'&&p.first)||p.kind==='section'){if(p.id!==id){target=p.id;break;}}}
+  const rest=book.items.filter(x=>x.id!==id);
+  let at=target?rest.findIndex(x=>x.id===target):rest.length;
+  // a page before the first poem means: the very first poem in the book (after the first section title)
+  if(target&&rest[at].kind==='section'&&n-1<PAGES.findIndex(p=>p.id===target))at=Math.min(rest.length,at+1);
+  rest.splice(at,0,it);book.items=rest;mcache.clear();changed();
+  paginate();const now=PAGES.findIndex(p=>p.id===id)+1;
+  select(id,true);
+  toast(`Moved “${it.title}” from page ${from} to page ${now}.`+(now!==n?(n<now&&book.items.find(x=>x.kind==='poem')===it?` (Pages before ${now} are the title and contents pages, so it is now the first poem.)`:` (Page ${n} is in the middle of another poem, so it starts as close as it can: page ${now}.)`):'')+' Undo puts it back.',6000);
+}
 function moveToSection(id,secId){
   const i=findIdx(id);const [p]=book.items.splice(i,1);
   if(!secId){let k=book.items.findIndex(x=>x.kind==='section');book.items.splice(k<0?book.items.length:k,0,p);}
