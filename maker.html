@@ -1255,7 +1255,11 @@ function editDist(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=[...Arr
 function matchCountry(s,exactOnly){const n=norm(s).replace(/^l(?=ndiana)/,'i');if(!n)return '';if(COUNTRY_ALIAS[n])return COUNTRY_ALIAS[n];
   const c=COUNTRIES.find(x=>norm(x)===n);if(c)return c;
   if(!exactOnly&&n.length>=5){const near=COUNTRIES.filter(x=>editDist(norm(x),n)<=2);if(near.length===1)return near[0];}return '';}
-function matchState(s){const n=norm(s).replace(/^lndiana$/,'indiana');const st=US_STATES.find(x=>norm(x)===n);if(st)return st;
+const US_ABBR={al:'Alabama',ak:'Alaska',az:'Arizona',ar:'Arkansas',ca:'California',co:'Colorado',ct:'Connecticut',de:'Delaware',dc:'District of Columbia',fl:'Florida',ga:'Georgia',hi:'Hawaii',id:'Idaho',il:'Illinois',in:'Indiana',ia:'Iowa',ks:'Kansas',ky:'Kentucky',la:'Louisiana',me:'Maine',md:'Maryland',ma:'Massachusetts',mi:'Michigan',mn:'Minnesota',ms:'Mississippi',mo:'Missouri',mt:'Montana',ne:'Nebraska',nv:'Nevada',nh:'New Hampshire',nj:'New Jersey',nm:'New Mexico',ny:'New York',nc:'North Carolina',nd:'North Dakota',oh:'Ohio',ok:'Oklahoma',or:'Oregon',pa:'Pennsylvania',ri:'Rhode Island',sc:'South Carolina',sd:'South Dakota',tn:'Tennessee',tx:'Texas',ut:'Utah',vt:'Vermont',va:'Virginia',wa:'Washington',wv:'West Virginia',wi:'Wisconsin',wy:'Wyoming'};
+// finds a US state in a piece of text: "Pennsylvania", "PA", "Pittsburgh Pennsylvania", "Smithfield UT"
+function matchState(s){const st=matchState1(s);if(st)return st;const w=norm(s).split(' ');
+  for(const k of [3,2,1])if(w.length>k){const t=w.slice(-k).join(' ');const x=k===1&&US_ABBR[t]?US_ABBR[t]:matchState1(t,true);if(x)return x;}return '';}
+function matchState1(s,exact){const n=norm(s).replace(/^lndiana$/,'indiana');if(!exact&&US_ABBR[n]&&String(s).trim().length===2)return US_ABBR[n];const st=US_STATES.find(x=>norm(x)===n);if(st)return st;if(exact)return '';
   if(n.length>=5){const near=US_STATES.filter(x=>editDist(norm(x),n)<=1);if(near.length===1)return near[0];}return '';}
 const titleCase=s=>s.replace(/\S+/g,w=>/^(of|and|the|on|upon)$/i.test(w)?w.toLowerCase():w[0].toUpperCase()+w.slice(1));
 // Well-known cities that point to one place, so the program can fill the rest in by itself.
@@ -1473,7 +1477,7 @@ async function openFormsDialog(){
 function drawForms(){
   const q=norm($('fq').value),y=$('fy').value,hide=$('fhide').checked;
   const list=FORMS.filter(f=>(!y||String(f.date_agreed).startsWith(y))&&(!q||norm(f.title+' '+f.author+' '+f.username).includes(q))&&!(hide&&inBook(f)));
-  $('flist').innerHTML=list.map((f,i)=>`<label class="pick"><input type="checkbox" data-k="${FORMS.indexOf(f)}"><div><div class="pt">${esc(f.title)}${inBook(f)?'<span class="tag">in the book</span>':''}${backlogMatch(f)?'<span class="tag">in a past volume</span>':''}</div><div class="pm">${esc(f.author)}${f.username&&norm(f.username)!==norm(f.author)?' ('+esc(f.username)+')':''} · ${esc(f.location)} · signed ${fmtDate(f.date_agreed)}</div></div></label>`).join('')||'<div style="padding:16px;color:#666">No release forms match.</div>';
+  $('flist').innerHTML=list.map((f,i)=>`<label class="pick"><input type="checkbox" data-k="${FORMS.indexOf(f)}"><div><div class="pt">${esc(f.title)}${inBook(f)?'<span class="tag">in the book</span>':''}${backlogMatch(f)?'<span class="tag">in a past volume</span>':''}</div><div class="pm">${(()=>{const c=canonPoet(f.author,f.username,f.location),r=readLoc(c.location),known=!!pastPoet({author:f.author,username:f.username});return `${esc(c.author)}${c.username&&norm(c.username)!==norm(c.author)?' ('+esc(c.username)+')':''} · ${r.ok||known?esc(c.location):`<span style="color:#b42318">${esc(f.location||'no place')} — ask where they live</span>`}${known?' · <span style="color:#15803d">in past books</span>':''}`;})()} · signed ${fmtDate(f.date_agreed)}</div></div></label>`).join('')||'<div style="padding:16px;color:#666">No release forms match.</div>';
   $('fcount').textContent=list.length+' shown';
 }
 function addPickedForms(){
