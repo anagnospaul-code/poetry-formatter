@@ -121,6 +121,12 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 .statusbar .ok{color:var(--good)}.statusbar .no{color:var(--bad)}
 
 /* ── The book page (shared by screen and print) ─ */
+@font-face{font-family:'Cormorant';font-weight:400;font-style:normal;font-display:block;src:url(https://cdn.jsdelivr.net/fontsource/fonts/cormorant@latest/latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant';font-weight:400;font-style:italic;font-display:block;src:url(https://cdn.jsdelivr.net/fontsource/fonts/cormorant@latest/latin-400-italic.woff2) format('woff2')}
+@font-face{font-family:'Cormorant';font-weight:700;font-style:normal;font-display:block;src:url(https://cdn.jsdelivr.net/fontsource/fonts/cormorant@latest/latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant';font-weight:700;font-style:italic;font-display:block;src:url(https://cdn.jsdelivr.net/fontsource/fonts/cormorant@latest/latin-700-italic.woff2) format('woff2')}
+@font-face{font-family:'Cormorant SC';font-weight:400;font-display:block;src:url(https://cdn.jsdelivr.net/fontsource/fonts/cormorant-sc@latest/latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant SC';font-weight:700;font-display:block;src:url(https://cdn.jsdelivr.net/fontsource/fonts/cormorant-sc@latest/latin-700-normal.woff2) format('woff2')}
 .page{position:relative;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.13);overflow:hidden;color:#111;
   font-family:var(--bookface);}
 .page .area{position:absolute;display:flex;flex-direction:column}
@@ -132,6 +138,13 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
 .page .rule{height:0;border-top:.6pt solid #8a8a8a;margin:0 auto}
 .page .runhead{position:absolute;font-size:.78em;letter-spacing:.12em;color:#777;text-transform:uppercase;text-align:center}
 .page .folio{position:absolute;text-align:center;color:#444}
+/* the Neopoet anthology look: same as the printed 3rd and 4th editions */
+.page.neo .ptitle,.page.neo .byline,.page.neo .loc,.page.neo .runhead{font-family:'Cormorant SC',var(--bookface);font-variant-caps:small-caps;text-transform:none}
+.page.neo .ptitle{letter-spacing:.01em}
+.page.neo .byline,.page.neo .loc{color:#111;font-style:normal}
+.page.neo .runhead{letter-spacing:.03em;color:#555}
+.page.neo .folio{font-weight:700;font-style:italic;color:#111}
+.page.neo .folio::before{content:"";display:block;width:.3in;margin:0 auto .05in;border-top:1.6pt solid #9a9a9a}
 .page .toc-row{display:flex;align-items:baseline;gap:.4em;white-space:nowrap}
 .page .toc-row .lab{overflow:hidden;text-overflow:ellipsis}
 .page .toc-row .lead{flex:1;border-bottom:1pt dotted #888;transform:translateY(-.25em);min-width:1em}
@@ -331,8 +344,9 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
         <label class="f">By (on the title page)<input id="dAuthor" oninput="setBook('author',this.value)"></label>
         <label class="f">Year<input id="dYear" oninput="setBook('year',this.value)"></label>
       </div><div class="design-grid">
+        <label class="f">Look<select id="dLook" onchange="setLook(this.value)"><option value="neopoet">Neopoet anthology (like the past books)</option><option value="">Standard</option></select></label>
         <label class="f">Book size<select id="dTrim" onchange="setBook('trim',this.value)"></select></label>
-        <label class="f">Font<select id="dFace" onchange="setBook('face',this.value)"><option value="lora">Lora (book serif)</option><option value="georgia">Georgia</option><option value="times">Times New Roman</option><option value="garamond">Garamond</option></select></label>
+        <label class="f">Font<select id="dFace" onchange="setBook('face',this.value)"><option value="cormorant">Cormorant (past anthologies)</option><option value="lora">Lora (book serif)</option><option value="georgia">Georgia</option><option value="times">Times New Roman</option><option value="garamond">Garamond</option></select></label>
         <label class="f">Text size<select id="dSize" onchange="setBook('fs',+this.value)"><option value="10">10 pt</option><option value="10.5">10.5 pt</option><option value="11">11 pt</option><option value="11.5">11.5 pt</option><option value="12">12 pt</option><option value="13">13 pt</option></select></label>
       </div></div>
       <div class="grp" style="min-width:230px">
@@ -396,7 +410,7 @@ function gutterFor(p){return p<=150?.375:p<=300?.5:p<=500?.625:p<=700?.75:.875;}
 const OUTER=.6, TOPM=.75, BOTM=.7, KDP_MIN_PAGES=24, KDP_MAX_PAGES=828;
 const KDP_SPINE_MULT={white:0.002252,cream:0.0025};
 function kdpPrintCost(tw,th,pages){const p=Math.max(KDP_MIN_PAGES,pages);const large=tw>6.12+1e-9||th>9+1e-9;if(large)return p<=110?2.84:1.00+0.017*p;return p<=110?2.30:1.00+0.012*p;}
-const FACES={lora:"'LoraBook',Lora,Georgia,serif",georgia:"Georgia,serif",times:"'Times New Roman',Times,serif",garamond:"Garamond,'EB Garamond','Adobe Garamond Pro',Georgia,serif"};
+const FACES={cormorant:"'Cormorant','Cormorant Garamond',Garamond,'EB Garamond',Georgia,serif",lora:"'LoraBook',Lora,Georgia,serif",georgia:"Georgia,serif",times:"'Times New Roman',Times,serif",garamond:"Garamond,'EB Garamond','Adobe Garamond Pro',Georgia,serif"};
 // Ornaments — copied exactly from the classic formatter (traced from the real anthology)
 const ORN_RULE_DROP=.06, ORN_RULE_INSET_FRAC=.12;
 const ORN_CAP_DELTAS=[[0,10.043/72],[-11.143/72,0],[-0.857/72,0],[0,0.857/72],[0,7.266/72],[0,0.857/72],[0.857/72,0],[6/72,0],[0.857/72,0],[0,-0.857/72],[0,-3.633/72],[0,-0.857/72],[-0.857/72,0],[-12/72,0],[-0.857/72,0],[0,0.857/72],[0,6.41/72]];
@@ -494,7 +508,7 @@ function blankBook(kind){
   const y=String(new Date().getFullYear());
   const base={app:'poetry-book-maker',version:1,id:uid(),title:'My Poetry Book',author:'',year:y,isbn:'',dedication:'',
     trim:'6x9',face:'lora',fs:11,ornament:'brackets',opts:{toc:true,startRight:false,nums:true,headers:false},items:[],created:new Date().toISOString()};
-  if(kind==='anthology')Object.assign(base,{title:'Neopoet Around the Globe',author:'Neopoet',kind:'anthology'});
+  if(kind==='anthology')Object.assign(base,{title:'Neopoet Around the Globe',author:'Neopoet',kind:'anthology',look:'neopoet',face:'cormorant',fs:12,opts:{...base.opts,headers:true}});
   if(kind==='collection')Object.assign(base,{title:'My Poems',kind:'collection',opts:{...base.opts,toc:true}});
   if(kind==='chapbook')Object.assign(base,{title:'A Chapbook',trim:'5.5x8.5',kind:'chapbook',opts:{...base.opts,startRight:false}});
   return base;
@@ -530,7 +544,7 @@ function redo(){if(!redoStack.length){toast('Nothing to redo');return;}undoStack
 function geom(pageCount){
   const [tw,th]=book.trim.split('x').map(Number);
   const gutter=gutterFor(Math.max(KDP_MIN_PAGES,pageCount||KDP_MIN_PAGES));
-  return{tw,th,gutter,colW:tw-gutter-OUTER,colH:th-TOPM-BOTM,fs:book.fs,lead:book.fs*1.52/72,face:FACES[book.face]||FACES.lora};
+  return{tw,th,gutter,colW:tw-gutter-OUTER,colH:th-TOPM-BOTM,fs:book.fs,lead:book.fs*(book.look==='neopoet'?1.5:1.52)/72,face:FACES[book.face]||FACES.lora};
 }
 let mcache=new Map();
 function measurer(g){
@@ -559,7 +573,8 @@ function headerHeightIn(p,g){
 function poemHeaderHtml(p,g,editable){
   const ce=editable?' contenteditable="true" spellcheck="true"':'';
   const by=bylineOf(p);
-  const tpt=g.fs*1.32, lh=g.fs*1.6/72, face=g.face;
+  const neo=book.look==='neopoet';
+  const tpt=g.fs*(neo?1.67:1.32), lh=g.fs*(neo?1.25:1.6)/72, face=neo?"'Cormorant SC',"+g.face:g.face;
   const orn=book.ornament==='sectionbox'?'brackets':book.ornament;
   const caps=CORNER_CAPS[orn];
   const up=String(p.title||'').toUpperCase();
@@ -587,8 +602,8 @@ function poemHeaderHtml(p,g,editable){
       <div class="ptitle" data-f="title"${ce} style="font-size:${tpt.toFixed(2)}pt;line-height:${(lh*72).toFixed(2)}pt">${titleHtml}</div>
       ${orn_html}
     </div>
-    <div class="byline" data-f="author"${ce} style="font-size:${(g.fs*.86).toFixed(2)}pt;line-height:${(g.fs*1.2).toFixed(2)}pt;margin-top:${(g.fs*.95/72).toFixed(3)}in">${esc(by)}</div>
-    ${p.location?`<div class="loc" data-f="location"${ce} style="font-size:${(g.fs*.8).toFixed(2)}pt;line-height:${(g.fs*1.15).toFixed(2)}pt">${esc(p.location)}</div>`:''}
+    <div class="byline" data-f="author"${ce} style="font-size:${(g.fs*(neo?1.17:.86)).toFixed(2)}pt;line-height:${(g.fs*(neo?1.25:1.2)).toFixed(2)}pt;margin-top:${(g.fs*.95/72).toFixed(3)}in">${esc(by)}</div>
+    ${p.location?`<div class="loc" data-f="location"${ce} style="font-size:${(g.fs*(neo?1.17:.8)).toFixed(2)}pt;line-height:${(g.fs*(neo?1.25:1.15)).toFixed(2)}pt">${esc(p.location)}</div>`:''}
   </div>`;
 }
 
@@ -688,7 +703,7 @@ function pageHtml(p,idx,g,forScreen){
   const numbered=book.opts.nums&&['poem','toc','section'].includes(p.kind);
   if(numbered)folio=`<div class="folio" style="left:${left}in;width:${g.colW}in;top:${(H-BOTM+0.16).toFixed(3)}in;font-size:${(g.fs*.85).toFixed(2)}pt">${idx+1}</div>`;
   if(book.opts.headers&&p.kind==='poem'){
-    const txt=right?(p.section||book.title):book.title;
+    const txt=book.look==='neopoet'?book.title:(right?(p.section||book.title):book.title);
     run=`<div class="runhead" style="left:${left}in;width:${g.colW}in;top:${(TOPM-0.38).toFixed(3)}in">${esc(txt)}</div>`;
   }
   if(p.kind==='half'){
@@ -734,7 +749,7 @@ function pageHtml(p,idx,g,forScreen){
     }
     body=area('',h,'pa');
   }
-  return `<div class="page${editable?' ed':''}" data-idx="${idx}" ${p.id?`data-item="${p.id}"`:''} style="${sty}">${run}${body}${folio}</div>`;
+  return `<div class="page${editable?' ed':''}${book.look==='neopoet'?' neo':''}" data-idx="${idx}" ${p.id?`data-item="${p.id}"`:''} style="${sty}">${run}${body}${folio}</div>`;
 }
 
 // ── Rendering the editor ───────────────────────────────────────────────
@@ -825,14 +840,15 @@ function renderSide(){
     ${!hasText(it)?`<div class="pill bad">The poem text is missing. Click on the page and type or paste it.</div>`:''}
     ${book.kind==='anthology'&&FORMS&&FORMS.length?(f?`<div class="pill good"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.2" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div>Release form signed ${fmtDate(f.date_agreed)}${f.location&&!it.location?`<br><button class="btn" style="min-height:28px;padding:2px 8px;margin-top:6px;font-size:12px" onclick="fillFromForm('${it.id}')">Use details from the form</button>`:''}</div></div>`
       :`<div class="pill warn">No signed release form found for this poem. Check the title and poet's name match the form.</div>`):''}
+    ${nameDiffers(it)?(()=>{const c=pastPoet(it);return `<div class="pill warn"><div>Past anthologies print this poet as <b>${esc(c.author)}${c.username&&norm(c.username)!==norm(c.author)?' ('+esc(c.username)+')':''}</b>.<br><button class="btn" style="min-height:28px;padding:2px 8px;margin-top:6px;font-size:12px" onclick="usePastName('${it.id}')">Use the name from the past books</button></div></div>`;})():''}
     ${oneName?`<div class="pill warn">Only one name given. You may want to ask the poet for their full name.</div>`:''}
     ${past?`<div class="pill warn">This poem looks like one already printed in a past anthology (${esc(past.book||'earlier volume')}).</div>`:''}
     <div class="finder"><label class="f" style="margin-bottom:4px"><b style="color:var(--ink)">Find the poet</b><input id="poetFind" placeholder="Type a username or name…" autocomplete="off" oninput="findPoet('${it.id}',this.value)"></label><div id="poetResults"></div></div>
     <label class="f">Poem title<input value="${esc(it.title)}" list="dlTitles" autocomplete="off" oninput="editField('${it.id}','title',this.value);if(event.inputType==='insertReplacementText'||!event.inputType)autoFill('${it.id}','title',this.value)" onchange="autoFill('${it.id}','title',this.value);changed()"></label>
     <label class="f">Poet's name<input value="${esc(it.author)}" list="dlNames" autocomplete="off" oninput="editField('${it.id}','author',this.value);if(event.inputType==='insertReplacementText'||!event.inputType)autoFill('${it.id}','author',this.value)" onchange="autoFill('${it.id}','author',this.value);changed()"></label>
     <label class="f">Neopoet username<input value="${esc(it.username)}" list="dlUsers" autocomplete="off" oninput="editField('${it.id}','username',this.value);if(event.inputType==='insertReplacementText'||!event.inputType)autoFill('${it.id}','username',this.value)" onchange="autoFill('${it.id}','username',this.value);changed()"></label>
-    <label class="f">Where they live<input value="${esc(it.location)}" list="dlLocs" autocomplete="off" oninput="editField('${it.id}','location',this.value)" onchange="changed()"></label>
-    <div style="font-size:12px;color:#666;margin:-4px 0 10px">Start typing a username, name, title or place: pick from the list. A known poet fills in the rest.</div>
+    ${locPickerHtml(it)}
+    <div style="font-size:12px;color:#666;margin:-4px 0 10px">Start typing a username, name or title: pick from the list. A known poet fills in the rest.</div>
     <label class="f">Section<select onchange="moveToSection('${it.id}',this.value)"><option value="">(no section)</option>${sections.map(s=>`<option value="${s.id}" ${curSec&&curSec.id===s.id?'selected':''}>${esc(s.title)}</option>`).join('')}</select></label>
     <div class="facts">${pagesFor?`Takes ${pagesFor} page${pagesFor>1?'s':''} (starts on page ${PAGES.findIndex(p=>p.id===it.id)+1})`:''}<br>${hasText(it)?`${it.lines.length} line${it.lines.length===1?'':'s'}`:''}</div>`;
 }
@@ -849,7 +865,7 @@ function renderStatus(){
 function syncDesignFields(){
   const set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v;};
   set('dTitle',book.title);set('dAuthor',book.author);set('dYear',book.year);set('dIsbn',book.isbn);set('dDed',book.dedication);
-  set('dTrim',book.trim);set('dFace',book.face);set('dSize',String(book.fs));
+  set('dTrim',book.trim);set('dLook',book.look||'');set('dFace',book.face);set('dSize',String(book.fs));
   $('oToc').checked=book.opts.toc;$('oRight').checked=book.opts.startRight;$('oFacing').checked=book.opts.facing!==false;$('oNums').checked=book.opts.nums;$('oHeads').checked=book.opts.headers;set('dOrn',book.ornament);
 }
 function setTab(t){
@@ -903,6 +919,9 @@ function moveToSection(id,secId){
   changed();select(id,true);
 }
 function setBook(k,v){book[k]=v;mcache.clear();if(k==='ornament'){changed();return;}clearTimeout(setBook.t);setBook.t=setTimeout(()=>changed(),k==='title'||k==='author'||k==='year'||k==='isbn'||k==='dedication'?400:0);}
+// one click: everything the printed Neopoet anthologies use
+function setLook(v){book.look=v;if(v==='neopoet'){Object.assign(book,{trim:'6x9',face:'cormorant',fs:12,ornament:'brackets'});Object.assign(book.opts,{headers:true,nums:true,startRight:false});}
+  mcache.clear();if(document.fonts&&document.fonts.load)Promise.all(['400 12pt Cormorant','700 12pt Cormorant','700 12pt "Cormorant SC"','400 12pt "Cormorant SC"'].map(f=>document.fonts.load(f).catch(()=>0))).then(()=>{mcache.clear();changed();});changed();}
 function setOpt(k,v){book.opts[k]=v;mcache.clear();changed();}
 function zoomBy(d){zoom=Math.min(2,Math.max(.4,Math.round((zoom+d)*10)/10));render();}
 function zoomFit(){const w=$('desk').clientWidth-60;const g=LAYOUT||geom();zoom=Math.max(.4,Math.min(2,Math.floor((w/(g.tw*2*PX))*20)/20));render();}
@@ -1227,6 +1246,101 @@ function buildAnth(){
     if(!rec.author)return;
     if(rec.username)ANTH.byUser.set(norm(rec.username),rec);ANTH.byName.set(norm(rec.author),rec);});
 }
+// ── Where poets live: pick from lists, past anthology wins, flag anything unclear ──
+const US_STATES=['Alabama','Alaska','Arizona','Arkansas','California','Colorado','Connecticut','Delaware','District of Columbia','Florida','Georgia','Hawaii','Idaho','Illinois','Indiana','Iowa','Kansas','Kentucky','Louisiana','Maine','Maryland','Massachusetts','Michigan','Minnesota','Mississippi','Missouri','Montana','Nebraska','Nevada','New Hampshire','New Jersey','New Mexico','New York','North Carolina','North Dakota','Ohio','Oklahoma','Oregon','Pennsylvania','Rhode Island','South Carolina','South Dakota','Tennessee','Texas','Utah','Vermont','Virginia','Washington','West Virginia','Wisconsin','Wyoming'];
+const TOP_COUNTRIES=['United States','United Kingdom','Canada','Australia','New Zealand','Ireland','South Africa','Nigeria','India'];
+const COUNTRIES=[...new Set([...TOP_COUNTRIES,'Afghanistan','Albania','Algeria','Argentina','Armenia','Austria','Azerbaijan','Bahamas','Bangladesh','Barbados','Belarus','Belgium','Belize','Bolivia','Bosnia and Herzegovina','Botswana','Brazil','Bulgaria','Cambodia','Cameroon','Chile','China','Colombia','Costa Rica','Croatia','Cuba','Cyprus','Czech Republic','Denmark','Dominican Republic','Ecuador','Egypt','El Salvador','Estonia','Eswatini','Ethiopia','Fiji','Finland','France','Georgia','Germany','Ghana','Greece','Guatemala','Guyana','Haiti','Honduras','Hong Kong','Hungary','Iceland','Indonesia','Iran','Iraq','Israel','Italy','Jamaica','Japan','Jordan','Kazakhstan','Kenya','Kuwait','Latvia','Lebanon','Lesotho','Liberia','Lithuania','Luxembourg','Malawi','Malaysia','Malta','Mauritius','Mexico','Moldova','Mongolia','Montenegro','Morocco','Mozambique','Namibia','Nepal','Netherlands','Nicaragua','North Macedonia','Norway','Pakistan','Palestine','Panama','Paraguay','Peru','Philippines','Poland','Portugal','Puerto Rico','Qatar','Romania','Russia','Rwanda','Saudi Arabia','Senegal','Serbia','Sierra Leone','Singapore','Slovakia','Slovenia','South Korea','Spain','Sri Lanka','Sudan','Sweden','Switzerland','Syria','Taiwan','Tanzania','Thailand','Trinidad and Tobago','Tunisia','Turkey','Uganda','Ukraine','United Arab Emirates','Uruguay','Uzbekistan','Venezuela','Vietnam','Zambia','Zimbabwe'])];
+const COUNTRY_ALIAS={'usa':'United States','us':'United States','u s':'United States','u s a':'United States','united states of america':'United States','america':'United States','uk':'United Kingdom','u k':'United Kingdom','england':'United Kingdom','scotland':'United Kingdom','wales':'United Kingdom','great britain':'United Kingdom','britain':'United Kingdom','northern ireland':'United Kingdom','united kingdon':'United Kingdom','czechia':'Czech Republic','ngeria':'Nigeria','holland':'Netherlands','the netherlands':'Netherlands','uae':'United Arab Emirates','korea':'South Korea','swaziland':'Eswatini'};
+function editDist(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t;}}return d[b.length];}
+function matchCountry(s,exactOnly){const n=norm(s).replace(/^l(?=ndiana)/,'i');if(!n)return '';if(COUNTRY_ALIAS[n])return COUNTRY_ALIAS[n];
+  const c=COUNTRIES.find(x=>norm(x)===n);if(c)return c;
+  if(!exactOnly&&n.length>=5){const near=COUNTRIES.filter(x=>editDist(norm(x),n)<=2);if(near.length===1)return near[0];}return '';}
+function matchState(s){const n=norm(s).replace(/^lndiana$/,'indiana');const st=US_STATES.find(x=>norm(x)===n);if(st)return st;
+  if(n.length>=5){const near=US_STATES.filter(x=>editDist(norm(x),n)<=1);if(near.length===1)return near[0];}return '';}
+const titleCase=s=>s.replace(/\S+/g,w=>/^(of|and|the|on|upon)$/i.test(w)?w.toLowerCase():w[0].toUpperCase()+w.slice(1));
+// Well-known cities that point to one place, so the program can fill the rest in by itself.
+// (US cities give their state, because the anthology prints "State, United States".)
+const CITY_HINTS={
+ 'new york city':'New York, United States','nyc':'New York, United States','brooklyn':'New York, United States','manhattan':'New York, United States','queens':'New York, United States','bronx':'New York, United States','buffalo':'New York, United States','rochester':'New York, United States',
+ 'los angeles':'California, United States','san francisco':'California, United States','san diego':'California, United States','sacramento':'California, United States','san jose':'California, United States','oakland':'California, United States','fresno':'California, United States',
+ 'chicago':'Illinois, United States','houston':'Texas, United States','dallas':'Texas, United States','austin':'Texas, United States','san antonio':'Texas, United States','el paso':'Texas, United States','fort worth':'Texas, United States',
+ 'phoenix':'Arizona, United States','tucson':'Arizona, United States','philadelphia':'Pennsylvania, United States','pittsburgh':'Pennsylvania, United States','scranton':'Pennsylvania, United States','harrisburg':'Pennsylvania, United States',
+ 'seattle':'Washington, United States','spokane':'Washington, United States','boise':'Idaho, United States','denver':'Colorado, United States','boston':'Massachusetts, United States','atlanta':'Georgia, United States','savannah':'Georgia, United States',
+ 'miami':'Florida, United States','orlando':'Florida, United States','tampa':'Florida, United States','jacksonville':'Florida, United States','detroit':'Michigan, United States','milwaukee':'Wisconsin, United States','madison':'Wisconsin, United States',
+ 'minneapolis':'Minnesota, United States','nashville':'Tennessee, United States','memphis':'Tennessee, United States','knoxville':'Tennessee, United States','new orleans':'Louisiana, United States','baton rouge':'Louisiana, United States',
+ 'las vegas':'Nevada, United States','reno':'Nevada, United States','salt lake city':'Utah, United States','portland oregon':'Oregon, United States','baltimore':'Maryland, United States','cleveland':'Ohio, United States','columbus ohio':'Ohio, United States','cincinnati':'Ohio, United States',
+ 'indianapolis':'Indiana, United States','louisville':'Kentucky, United States','lexington kentucky':'Kentucky, United States','charlotte':'North Carolina, United States','raleigh':'North Carolina, United States','albuquerque':'New Mexico, United States','honolulu':'Hawaii, United States','anchorage':'Alaska, United States','omaha':'Nebraska, United States','oklahoma city':'Oklahoma, United States','tulsa':'Oklahoma, United States','kansas city':'Missouri, United States','st louis':'Missouri, United States','newark':'New Jersey, United States',
+ 'london':'London, United Kingdom','liverpool':'Liverpool, United Kingdom','manchester':'Manchester, United Kingdom','birmingham uk':'Birmingham, United Kingdom','leeds':'Leeds, United Kingdom','sheffield':'Sheffield, United Kingdom','bristol':'Bristol, United Kingdom','nottingham':'Nottingham, United Kingdom','coventry':'Coventry, United Kingdom','leicester':'Leicester, United Kingdom','newcastle upon tyne':'Newcastle upon Tyne, United Kingdom','glasgow':'Glasgow, United Kingdom','edinburgh':'Edinburgh, United Kingdom','cardiff':'Cardiff, United Kingdom','belfast':'Belfast, United Kingdom','brighton':'Brighton, United Kingdom','oxford':'Oxford, United Kingdom','cambridge uk':'Cambridge, United Kingdom','york':'York, United Kingdom','yorkshire':'Yorkshire, United Kingdom','west yorkshire':'West Yorkshire, United Kingdom','south yorkshire':'South Yorkshire, United Kingdom','isle of wight':'Isle of Wight, United Kingdom','cornwall':'Cornwall, United Kingdom','kent':'Kent, United Kingdom','cumbria':'Cumbria, United Kingdom','sandown':'Sandown, United Kingdom','haverhill uk':'Haverhill, United Kingdom',
+ 'toronto':'Toronto, Canada','montreal':'Montreal, Canada','vancouver':'Vancouver, Canada','calgary':'Calgary, Canada','edmonton':'Edmonton, Canada','ottawa':'Ottawa, Canada','winnipeg':'Winnipeg, Canada','halifax canada':'Halifax, Canada','fort mcmurray':'Fort McMurray, Canada','ontario':'Ontario, Canada','quebec':'Quebec, Canada','british columbia':'British Columbia, Canada','alberta':'Alberta, Canada','nova scotia':'Nova Scotia, Canada','langley bc':'Langley, Canada','burlington ontario':'Burlington, Canada',
+ 'sydney':'Sydney, Australia','melbourne':'Melbourne, Australia','brisbane':'Brisbane, Australia','adelaide':'Adelaide, Australia','canberra':'Canberra, Australia','hobart':'Hobart, Australia','new south wales':'New South Wales, Australia','queensland':'Queensland, Australia','tasmania':'Tasmania, Australia',
+ 'auckland':'Auckland, New Zealand','wellington':'Wellington, New Zealand','christchurch':'Christchurch, New Zealand','dunedin':'Dunedin, New Zealand','otago':'Otago, New Zealand','dublin':'Dublin, Ireland','cork':'Cork, Ireland','galway':'Galway, Ireland',
+ 'johannesburg':'Johannesburg, South Africa','cape town':'Cape Town, South Africa','durban':'Durban, South Africa','pretoria':'Pretoria, South Africa','gauteng':'Gauteng, South Africa','lagos':'Lagos, Nigeria','abuja':'Abuja, Nigeria','ibadan':'Ibadan, Nigeria','enugu':'Enugu, Nigeria','gaborone':'Gaborone, Botswana','nairobi':'Nairobi, Kenya','accra':'Accra, Ghana','kampala':'Kampala, Uganda','harare':'Harare, Zimbabwe','lusaka':'Lusaka, Zambia','cairo':'Cairo, Egypt','amman':'Amman, Jordan',
+ 'mumbai':'Mumbai, India','delhi':'Delhi, India','new delhi':'New Delhi, India','kolkata':'Kolkata, India','chennai':'Chennai, India','bangalore':'Bangalore, India','bengaluru':'Bengaluru, India','hyderabad india':'Hyderabad, India','uttarakhand':'Uttarakhand, India','karachi':'Karachi, Pakistan','lahore':'Lahore, Pakistan','dhaka':'Dhaka, Bangladesh','kathmandu':'Kathmandu, Nepal','manila':'Manila, Philippines','cebu':'Cebu, Philippines','hanoi':'Hanoi, Vietnam','ho chi minh city':'Ho Chi Minh City, Vietnam','bangkok':'Bangkok, Thailand','singapore':'Singapore, Singapore','kuala lumpur':'Kuala Lumpur, Malaysia','jakarta':'Jakarta, Indonesia','tokyo':'Tokyo, Japan','osaka':'Osaka, Japan','seoul':'Seoul, South Korea','beijing':'Beijing, China','shanghai':'Shanghai, China','guiyang':'Guiyang, China','hong kong':'Hong Kong, Hong Kong',
+ 'paris':'Paris, France','lyon':'Lyon, France','marseille':'Marseille, France','berlin':'Berlin, Germany','munich':'Munich, Germany','hamburg':'Hamburg, Germany','rome':'Rome, Italy','milan':'Milan, Italy','naples':'Naples, Italy','madrid':'Madrid, Spain','barcelona':'Barcelona, Spain','lisbon':'Lisbon, Portugal','porto':'Porto, Portugal','amsterdam':'Amsterdam, Netherlands','rotterdam':'Rotterdam, Netherlands','brussels':'Brussels, Belgium','antwerp':'Antwerp, Belgium','hasselt':'Hasselt, Belgium','vienna':'Vienna, Austria','zurich':'Zurich, Switzerland','geneva':'Geneva, Switzerland','stockholm':'Stockholm, Sweden','oslo':'Oslo, Norway','copenhagen':'Copenhagen, Denmark','helsinki':'Helsinki, Finland','warsaw':'Warsaw, Poland','krakow':'Krakow, Poland','prague':'Prague, Czech Republic','karvina':'Karviná, Czech Republic','budapest':'Budapest, Hungary','bucharest':'Bucharest, Romania','sofia':'Sofia, Bulgaria','belgrade':'Belgrade, Serbia','nis':'Niš, Serbia','zagreb':'Zagreb, Croatia','athens':'Athens, Greece','thessaloniki':'Thessaloniki, Greece','patras':'Patras, Greece','istanbul':'Istanbul, Turkey','ankara':'Ankara, Turkey','kyiv':'Kyiv, Ukraine','kiev':'Kyiv, Ukraine','odesa':'Odesa, Ukraine','odessa':'Odesa, Ukraine','lviv':'Lviv, Ukraine','kharkiv':'Kharkiv, Ukraine','moscow':'Moscow, Russia','tashkent':'Tashkent, Uzbekistan',
+ 'mexico city':'Mexico City, Mexico','guadalajara':'Guadalajara, Mexico','sao paulo':'São Paulo, Brazil','rio de janeiro':'Rio de Janeiro, Brazil','buenos aires':'Buenos Aires, Argentina','bogota':'Bogotá, Colombia','lima':'Lima, Peru','santiago chile':'Santiago, Chile','kingston jamaica':'Kingston, Jamaica','tel aviv':'Tel Aviv, Israel','jerusalem':'Jerusalem, Israel','dubai':'Dubai, United Arab Emirates','riyadh':'Riyadh, Saudi Arabia','doha':'Doha, Qatar','beirut':'Beirut, Lebanon'};
+function cityHint(parts){const all=norm(parts.join(' '));if(CITY_HINTS[all])return CITY_HINTS[all];
+  if(parts.length===1&&CITY_HINTS[norm(parts[0])])return CITY_HINTS[norm(parts[0])];return '';}
+// Reads what a poet typed and returns {place,country,text,ok,why}
+function readLoc(raw){
+  let s=String(raw||'').replace(/\s+/g,' ').replace(/\s*[,/]\s*/g,', ').replace(/^[,\s]+|[,\s.]+$/g,'').trim();
+  if(!s)return{place:'',country:'',text:'',ok:false,why:'No place given.'};
+  const parts=s.split(', ').filter(Boolean);
+  let country=matchCountry(parts[parts.length-1],parts.length<2);
+  let placeParts=country?parts.slice(0,-1):parts;
+  // "California, Sacramento" or "Idaho" alone: work out the US state
+  if(!country){const st=parts.map(matchState).find(Boolean);if(st){country='United States';placeParts=[st];}}
+  if(country==='United States'){const st=placeParts.map(matchState).find(Boolean);
+    if(st)placeParts=[st];
+    else if(placeParts.length){const h=cityHint(placeParts);if(h&&h.endsWith('United States')){const r=readLoc(h);r.guessed=true;return r;}
+      return{place:placeParts.join(', '),country,text:placeParts.join(', ')+', '+country,ok:false,why:'No US state found.'};}}
+  let place=placeParts.length>1?placeParts[0]:(placeParts[0]||'');
+  if(place&&place===place.toLowerCase())place=titleCase(place);
+  if(!country){const h=cityHint(parts);if(h){const r=readLoc(h);r.guessed=true;return r;}
+    return{place:s,country:'',text:s,ok:false,why:'The country is not clear.'};}
+  if(!place)return{place:'',country,text:country,ok:false,why:'Only the country is given.'};
+  return{place,country,text:place+', '+country,ok:true,why:''};
+}
+// the place printed for this poet in a past anthology, if any
+function pastLocation(p){if(!ANTH)buildAnth();const u=norm(p.username),a=norm(p.author);
+  const c=(u&&ANTH.byUser.get(u))||(a&&ANTH.byName.get(a))||(u&&ANTH.byName.get(u));
+  if(!c||!c.location)return '';const r=readLoc(c.location);return r.ok?r.text:c.location;}
+function locStatus(p){const past=pastLocation(p);if(past)return{past,ok:norm(p.location)===norm(past)};
+  const r=readLoc(p.location);return{past:'',ok:r.ok&&r.text===String(p.location||'').trim(),r};}
+function knownPlaces(country){const set=new Set();
+  if(country==='United States')return US_STATES;
+  [...(FORMS||[]),...(BACKLOG||[]),...(book?book.items:[])].forEach(f=>{const r=readLoc(f.location);if(r.ok&&r.country===country)set.add(r.place);});
+  return[...set].sort((a,b)=>a.localeCompare(b));}
+// the poet exactly as printed in a past anthology (null if never printed)
+function pastPoet(p){if(!ANTH)buildAnth();const u=norm(p.username),a=norm(p.author);
+  let c=(u&&ANTH.byUser.get(u))||(a&&ANTH.byName.get(a))||(u&&ANTH.byName.get(u));if(!c)return null;
+  if(c.username){const x=ANTH.byUser.get(norm(c.username));if(x)c=x;}return c;}
+function nameDiffers(p){const c=pastPoet(p);if(!c)return false;return String(p.author||'').trim()!==c.author||(c.username&&String(p.username||'').trim()!==c.username);}
+function usePastName(id){const it=book.items.find(x=>x.id===id),c=it&&pastPoet(it);if(!c)return;it.author=c.author;if(c.username)it.username=c.username;mcache.clear();changed();renderSide();}
+// what the place should be: the past anthology's, else a clear reading of what they wrote
+function locFix(p){const st=locStatus(p);if(st.past)return st.ok?'':st.past;const r=readLoc(p.location);return r.ok&&r.text!==String(p.location||'').trim()?r.text:'';}
+function fixAllPoets(){let n=0,m=0;book.items.forEach(it=>{if(it.kind!=='poem')return;
+  if(nameDiffers(it)){const c=pastPoet(it);it.author=c.author;if(c.username)it.username=c.username;n++;}
+  const f=locFix(it);if(f){it.location=f;m++;}});
+  mcache.clear();changed();renderCheck();toast(`Fixed ${n} name${n===1?'':'s'} and ${m} place${m===1?'':'s'}`);}
+function locPickerHtml(it){
+  const st=locStatus(it), r=readLoc(it.location), country=r.country, places=country?knownPlaces(country):[];
+  const placeKnown=places.includes(r.place);
+  const opt=(v,sel,label)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(label||v)}</option>`;
+  let note='';
+  if(st.past&&st.ok)note=`<div class="pill good" style="margin:-4px 0 10px"><div>Same place as in the past anthology.</div></div>`;
+  else if(st.past)note=`<div class="pill warn" style="margin:-4px 0 10px"><div>The past anthology says <b>${esc(st.past)}</b>.<br><button class="btn" style="min-height:28px;padding:2px 8px;margin-top:6px;font-size:12px" onclick="setLoc('${it.id}',${esc(JSON.stringify(st.past))})">Use ${esc(st.past)}</button></div></div>`;
+  else if(!st.ok&&r.ok)note=`<div class="pill warn" style="margin:-4px 0 10px"><div>${r.guessed?'Worked out from the city they wrote':'Written differently from the others'}: <b>${esc(r.text)}</b><br><button class="btn" style="min-height:28px;padding:2px 8px;margin-top:6px;font-size:12px" onclick="setLoc('${it.id}',${esc(JSON.stringify(r.text))})">Use ${esc(r.text)}</button></div></div>`;
+  else if(!st.ok)note=`<div class="pill bad" style="margin:-4px 0 10px"><div><b>Ask the poet where they live.</b> ${esc(r.why||'This place doesn’t look right.')}${it.location?` They wrote: “${esc(it.location)}”.`:''}</div></div>`;
+  return `<div class="f" style="margin-bottom:6px"><span>Where they live</span>
+    <select style="margin-top:4px" aria-label="Country" onchange="pickCountry('${it.id}',this.value)">${opt('',!country,'Pick a country…')}${TOP_COUNTRIES.map(c=>opt(c,c===country)).join('')}<option disabled>──────────</option>${COUNTRIES.filter(c=>!TOP_COUNTRIES.includes(c)).sort().map(c=>opt(c,c===country)).join('')}</select>
+    ${country?`<select style="margin-top:6px" aria-label="${country==='United States'?'State':'City or area'}" onchange="pickPlace('${it.id}',this.value)">${opt('',!r.place,country==='United States'?'Pick a state…':'Pick a city or area…')}${places.map(p=>opt(p,p===r.place)).join('')}${!placeKnown&&r.place?opt(r.place,true):''}${country!=='United States'?'<option value="__other">Somewhere else (type it)…</option>':''}</select>`:''}
+    <input id="locOther" style="margin-top:6px;display:none" placeholder="City or area, e.g. Liverpool" onchange="pickPlace('${it.id}',this.value.trim())"></div>${note}`;
+}
+function setLoc(id,v){const it=book.items.find(x=>x.id===id);if(!it)return;it.location=v;mcache.clear();changed();renderSide();}
+function pickCountry(id,c){const it=book.items.find(x=>x.id===id);if(!it)return;const r=readLoc(it.location);
+  const keep=c==='United States'?matchState(r.place):(c&&knownPlaces(c).includes(r.place)?r.place:'');setLoc(id,c?(keep?keep+', '+c:c):'');}
+function pickPlace(id,p){if(p==='__other'){const o=$('locOther');o.style.display='';o.focus();return;}
+  const it=book.items.find(x=>x.id===id);if(!it)return;const c=readLoc(it.location).country;if(!c)return;setLoc(id,p?p+', '+c:c);}
 // the poet as printed in past anthologies (falls back to what the form says)
 function canonPoet(author,username,location){
   if(!ANTH)buildAnth();
@@ -1234,7 +1348,8 @@ function canonPoet(author,username,location){
   let c=(username&&ANTH.byUser.get(norm(username)))||(author&&ANTH.byName.get(norm(author)))||(username&&ANTH.byName.get(norm(username)));
   if(!c)return{author:author||username,username,location};
   if(c.username){const u=ANTH.byUser.get(norm(c.username));if(u)c=u;} // one spelling per person
-  return{author:c.author,username:c.username||username,location:location||c.location};
+  const pl=c.location?readLoc(c.location):null;
+  return{author:c.author,username:c.username||username,location:pl?(pl.ok?pl.text:c.location):(readLoc(location).ok?readLoc(location).text:location)};
 }
 function samePerson(a,b){const x=canonPoet(a.author,a.username),y=canonPoet(b.author,b.username);return norm(x.author)===norm(y.author)&&norm(x.username)===norm(y.username);}
 function buildPeople(){
@@ -1514,6 +1629,11 @@ function issues(){
   const noName=poems.filter(p=>!p.author&&!p.username);if(noName.length&&book.kind==='anthology')out.push({level:'y',text:`${noName.length} poem${noName.length>1?'s have':' has'} no poet's name.`,ids:noName.map(p=>p.id)});
   const oneName=poems.filter(p=>p.author&&!/\s/.test(p.author.trim()));if(oneName.length&&book.kind==='anthology')out.push({level:'y',text:`${oneName.length} poet${oneName.length>1?'s have':' has'} only one name. You may want to ask for their full name.`,ids:oneName.map(p=>p.id)});
   const noLoc=poems.filter(p=>!p.location);if(noLoc.length&&book.kind==='anthology')out.push({level:'y',text:`${noLoc.length} poem${noLoc.length>1?'s are':' is'} missing where the poet lives.`,ids:noLoc.map(p=>p.id)});
+  if(book.kind==='anthology'){
+    const nm=poems.filter(nameDiffers);if(nm.length)out.push({level:'y',fix:true,text:`${nm.length} poet name${nm.length>1?'s are':' is'} spelled differently from the past anthologies.`,ids:nm.map(p=>p.id)});
+    const fx=poems.filter(p=>p.location&&locFix(p));if(fx.length)out.push({level:'y',fix:true,text:`${fx.length} place${fx.length>1?'s':''} can be tidied (matched to the past anthology, or written the same way as the others).`,ids:fx.map(p=>p.id)});
+    const ask=poems.filter(p=>p.location&&!locFix(p)&&!locStatus(p).ok);if(ask.length)out.push({level:'r',text:`Ask ${ask.length===1?'this poet':'these '+ask.length+' poets'} where they live: the place they wrote isn't clear.`,ids:ask.map(p=>p.id)});
+  }
   const dm=dupOf();
   if(dm.size)out.push({level:'r',text:`${dm.size} poems are in the book twice (or more). Remove the extra copies.`,ids:[...dm.keys()]});
   const past=poems.filter(p=>backlogMatch(p));if(past.length)out.push({level:'y',text:`${past.length} poem${past.length>1?'s look':' looks'} like ${past.length>1?'they were':'it was'} already printed in a past anthology.`,ids:past.map(p=>p.id)});
@@ -1526,7 +1646,7 @@ function renderCheck(){
   const ok=[`Page size ${g.tw} × ${g.th} in, one of Amazon's standard sizes`,`Inside margin ${g.gutter} in for ${PAGES.length} pages (Amazon's minimum for this thickness)`,`Outside, top and bottom margins ${OUTER}–${TOPM} in (Amazon needs at least 0.25 in)`,`At least ${KDP_MIN_PAGES} pages`,book.opts.toc?'Contents page and page numbers are filled in automatically':'Page numbers are filled in automatically'];
   const nm=id=>{const it=book.items.find(x=>x.id===id);return it?it.title:'';};
   $('checkView').innerHTML=`<div class="panel"><h2>${iss.some(x=>x.level==='r')?'A few things to fix':'Your book checks out'}</h2><div class="lead">Click a name to go to that poem.</div>
-    <div class="clist">${iss.map(x=>`<div class="citem"><span class="ic ${x.level==='r'?'r':x.level==='y'?'y':'g'}">${x.level==='r'?'✕':x.level==='y'?'!':'i'}</span><div>${esc(x.text)}${x.ids?`<div class="more">${x.ids.slice(0,30).map(id=>`<button onclick="select('${id}',true)">${esc(nm(id))}</button>`).join('')}${x.ids.length>30?' …and '+(x.ids.length-30)+' more':''}</div>`:''}</div></div>`).join('')}
+    <div class="clist">${iss.map(x=>`<div class="citem"><span class="ic ${x.level==='r'?'r':x.level==='y'?'y':'g'}">${x.level==='r'?'✕':x.level==='y'?'!':'i'}</span><div>${esc(x.text)}${x.fix?` <button class="btn" style="min-height:26px;padding:1px 8px;font-size:12px" onclick="fixAllPoets()">Fix them all</button>`:''}${x.ids?`<div class="more">${x.ids.slice(0,30).map(id=>`<button onclick="select('${id}',true)">${esc(nm(id))}</button>`).join('')}${x.ids.length>30?' …and '+(x.ids.length-30)+' more':''}</div>`:''}</div></div>`).join('')}
     ${ok.map(t=>`<div class="citem"><span class="ic g">✓</span><div>${esc(t)}</div></div>`).join('')}</div>
     ${dataLoadError?`<p style="color:#6a4a00">${esc(dataLoadError)}</p>`:''}</div>`;
 }
@@ -1697,6 +1817,7 @@ function readOldState(){try{const s=JSON.parse(localStorage.getItem(OLD_STATE_KE
 function importOld(){const st=readOldState();if(!st)return;openBook(fromOldState(st),null);toast('Your book from the classic formatter is here. Click Save to keep it as a file.',5000);}
 
 function openBook(b,handle,fromFile){
+  if(b&&b.look==='neopoet'&&document.fonts&&document.fonts.load)Promise.all(['400 12pt Cormorant','700 12pt Cormorant','700 12pt "Cormorant SC"','400 12pt "Cormorant SC"'].map(f=>document.fonts.load(f).catch(()=>0))).then(()=>{if(book===b){mcache.clear();render();}});
   book=normalizeBook(b);fileHandle=handle||null;if(b._fileName)book._fileName=b._fileName;
   savedToFile=!!fromFile;selId=null;undoStack=[];redoStack=[];lastSnap=snap();mcache.clear();
   $('start').classList.add('hidden');$('editor').classList.remove('hidden');
