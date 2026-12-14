@@ -284,6 +284,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
     <div class="bk" id="tbTitle">Book</div>
     <div class="saved" id="tbSaved"></div>
     <div style="flex:1"></div>
+    <button onclick="showBackups()" title="Go back to an earlier copy">Backups</button>
     <button onclick="undo()" title="Undo (Ctrl+Z)">Undo</button>
     <button onclick="redo()" title="Redo (Ctrl+Y)">Redo</button>
     <button class="solid" onclick="saveBook()" title="Save (Ctrl+S)">Save</button>
@@ -354,6 +355,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
         <label class="chk"><input type="checkbox" id="oRight" onchange="setOpt('startRight',this.checked)">Start each poem on a right-hand page</label>
         <label class="chk"><input type="checkbox" id="oFacing" onchange="setOpt('facing',this.checked)">Two-page poems open on facing pages (no page turn in the middle)</label>
         <label class="chk"><input type="checkbox" id="oNums" onchange="setOpt('nums',this.checked)">Page numbers</label>
+        <label class="chk"><input type="checkbox" id="oIndex" onchange="setOpt('pindex',this.checked)">Index of poets at the back</label>
         <label class="chk"><input type="checkbox" id="oHeads" onchange="setOpt('headers',this.checked)">Book &amp; section name at the top</label>
       </div>
       <div class="grp" style="min-width:260px">
@@ -677,6 +679,18 @@ function buildPages(g){
     }
     place(it,pp);
   }
+  if(o.pindex&&book.kind==='anthology'){
+    const by=new Map();
+    pages.forEach((p,k)=>{if(p.kind==='poem'&&p.first){const it=book.items.find(x=>x.id===p.id);const nm=String(it.author||it.username||'').trim();if(!nm)return;const key=norm(nm);
+      if(!by.has(key))by.set(key,{name:nm,user:it.username,pages:[]});by.get(key).pages.push(k+1);}});
+    const sortKey=n=>{const w=n.split(/\s+/);return norm(w.length>1?w[w.length-1]+' '+w.slice(0,-1).join(' '):n);};
+    const entries=[...by.values()].sort((a,b)=>sortKey(a.name).localeCompare(sortKey(b.name))).map(e=>({title:e.name,page:e.pages.join(', ')}));
+    if(entries.length){
+      if(pages.length%2)pages.push({kind:'blank'});
+      let n=entries.length,cur=0,first=true;
+      while(n>0){const cap=first?tocRowsFirst:tocRowsCont,c=Math.min(n,cap);pages.push({kind:'pindex',first,entries:entries.slice(cur,cur+c)});cur+=c;n-=c;first=false;}
+    }
+  }
   while(pages.length<KDP_MIN_PAGES)pages.push({kind:'blank'});
   if(pages.length%2)pages.push({kind:'blank'});
   if(tocCaps.length){
@@ -700,7 +714,7 @@ function pageHtml(p,idx,g,forScreen){
   const area=(extra,html,cls)=>`<div class="area ${cls||''}" style="left:${left}in;top:${TOPM}in;width:${g.colW}in;height:${g.colH}in;${extra||''}">${html}</div>`;
   const editable=forScreen;
   let body='',run='',folio='';
-  const numbered=book.opts.nums&&['poem','toc','section'].includes(p.kind);
+  const numbered=book.opts.nums&&['poem','toc','section','pindex'].includes(p.kind);
   if(numbered)folio=`<div class="folio" style="left:${left}in;width:${g.colW}in;top:${(H-BOTM+0.16).toFixed(3)}in;font-size:${(g.fs*.85).toFixed(2)}pt">${idx+1}</div>`;
   if(book.opts.headers&&p.kind==='poem'){
     const txt=book.look==='neopoet'?book.title:(right?(p.section||book.title):book.title);
@@ -719,6 +733,13 @@ function pageHtml(p,idx,g,forScreen){
     body=area('justify-content:flex-end;font-size:'+(g.fs*.86).toFixed(2)+'pt;line-height:1.45;color:#333',lines.map(l=>`<div>${l||'&nbsp;'}</div>`).join(''));
   }else if(p.kind==='dedication'){
     body=area('justify-content:flex-start;padding-top:'+(H*.3).toFixed(2)+'in',`<div style="text-align:center;font-style:italic;white-space:pre-line;color:#333">${esc(book.dedication)}</div>`);
+  }else if(p.kind==='pindex'){
+    const rows=(p.entries||[]).map(e=>`<div class="toc-row"><span class="lab">${esc(e.title)}</span><span class="lead"></span><span>${e.page}</span></div>`).join('');
+    let head='';
+    if(p.first){const hpt=g.fs*1.4,hlh=hpt*1.3/72,co=book.ornament==='sectionbox'?'brackets':book.ornament;
+      const o=CORNER_CAPS[co]?ruleCapsSvg(g.colW,baselineIn(hlh,hpt,g.face,'normal'),CORNER_CAPS[co],textWidthIn('INDEX OF POETS',hpt,g.face)/2+.12):'';
+      head=`<div style="position:relative;margin:${(g.lead*.6).toFixed(3)}in 0 ${(g.lead*1.6).toFixed(3)}in"><div style="text-align:center;font-size:${hpt.toFixed(1)}pt;line-height:${(hlh*72).toFixed(2)}pt;letter-spacing:.12em">INDEX OF POETS</div>${o}</div>`;}
+    body=area('',head+rows);
   }else if(p.kind==='toc'){
     const rows=(p.entries||[]).map(e=>`<div class="toc-row ${e.sec?'sec':''}" data-go="${e.id}"><span class="lab">${esc(e.title)}${!e.sec&&e.author?' <span style="color:#555">by '+esc(e.author)+'</span>':''}</span><span class="lead"></span><span>${e.page}</span></div>`).join('');
     let head='';
@@ -749,7 +770,8 @@ function pageHtml(p,idx,g,forScreen){
     }
     body=area('',h,'pa');
   }
-  return `<div class="page${editable?' ed':''}${book.look==='neopoet'?' neo':''}" data-idx="${idx}" ${p.id?`data-item="${p.id}"`:''} style="${sty}">${run}${body}${folio}</div>`;
+  const proof=PROOF_MODE?`<div style="position:absolute;left:0;right:0;top:.12in;text-align:center;font:600 7.5pt Inter,Arial,sans-serif;letter-spacing:.14em;color:#b42318">PROOF · ${esc(new Date().toLocaleDateString())} · NOT THE FINAL BOOK</div>`:'';
+  return `<div class="page${editable?' ed':''}${book.look==='neopoet'?' neo':''}" data-idx="${idx}" ${p.id?`data-item="${p.id}"`:''} style="${sty}">${proof}${run}${body}${folio}</div>`;
 }
 
 // ── Rendering the editor ───────────────────────────────────────────────
@@ -842,6 +864,7 @@ function renderSide(){
       :`<div class="pill warn">No signed release form found for this poem. Check the title and poet's name match the form.</div>`):''}
     ${nameDiffers(it)?(()=>{const c=pastPoet(it);return `<div class="pill warn"><div>Past anthologies print this poet as <b>${esc(c.author)}${c.username&&norm(c.username)!==norm(c.author)?' ('+esc(c.username)+')':''}</b>.<br><button class="btn" style="min-height:28px;padding:2px 8px;margin-top:6px;font-size:12px" onclick="usePastName('${it.id}')">Use the name from the past books</button></div></div>`;})():''}
     ${oneName?`<div class="pill warn">Only one name given. You may want to ask the poet for their full name.</div>`:''}
+    ${(()=>{const ap=pastAppearances(it);return ap.length?`<div class="pill good"><div><b>In past books:</b> ${ap.map(([e,n])=>esc(e)+(n>1?' ('+n+' poems)':'')).join(' · ')}</div></div>`:(book.kind==='anthology'&&BACKLOG&&BACKLOG.length&&(it.author||it.username)?`<div class="pill" style="background:#eef4ff;border:1px solid #c9dafc;color:#1d3a7a"><div>First time in a Neopoet anthology.</div></div>`:'');})()}
     ${past?`<div class="pill warn">This poem looks like one already printed in a past anthology (${esc(past.book||'earlier volume')}).</div>`:''}
     <div class="finder"><label class="f" style="margin-bottom:4px"><b style="color:var(--ink)">Find the poet</b><input id="poetFind" placeholder="Type a username or name…" autocomplete="off" oninput="findPoet('${it.id}',this.value)"></label><div id="poetResults"></div></div>
     <label class="f">Poem title<input value="${esc(it.title)}" list="dlTitles" autocomplete="off" oninput="editField('${it.id}','title',this.value);if(event.inputType==='insertReplacementText'||!event.inputType)autoFill('${it.id}','title',this.value)" onchange="autoFill('${it.id}','title',this.value);changed()"></label>
@@ -850,7 +873,7 @@ function renderSide(){
     ${locPickerHtml(it)}
     <div style="font-size:12px;color:#666;margin:-4px 0 10px">Start typing a username, name or title: pick from the list. A known poet fills in the rest.</div>
     <label class="f">Section<select onchange="moveToSection('${it.id}',this.value)"><option value="">(no section)</option>${sections.map(s=>`<option value="${s.id}" ${curSec&&curSec.id===s.id?'selected':''}>${esc(s.title)}</option>`).join('')}</select></label>
-    <div class="facts">${pagesFor?`Takes ${pagesFor} page${pagesFor>1?'s':''} (starts on page ${PAGES.findIndex(p=>p.id===it.id)+1})`:''}<br>${hasText(it)?`${it.lines.length} line${it.lines.length===1?'':'s'}`:''}</div>`;
+    <div class="facts">${pagesFor?`Takes ${pagesFor} page${pagesFor>1?'s':''} (starts on page ${PAGES.findIndex(p=>p.id===it.id)+1})`:''}<br>${hasText(it)?`${it.lines.length} line${it.lines.length===1?'':'s'}`:''}${(()=>{const n=LAYOUT?longLines(it,LAYOUT):0;return n?`<br><span style="color:#a06200">${n} line${n>1?'s are':' is'} too long for the page and wrap${n>1?'':'s'}</span>`:'';})()}</div>`;
 }
 function renderStatus(){
   const poems=book.items.filter(x=>x.kind==='poem');
@@ -866,7 +889,7 @@ function syncDesignFields(){
   const set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v;};
   set('dTitle',book.title);set('dAuthor',book.author);set('dYear',book.year);set('dIsbn',book.isbn);set('dDed',book.dedication);
   set('dTrim',book.trim);set('dLook',book.look||'');set('dFace',book.face);set('dSize',String(book.fs));
-  $('oToc').checked=book.opts.toc;$('oRight').checked=book.opts.startRight;$('oFacing').checked=book.opts.facing!==false;$('oNums').checked=book.opts.nums;$('oHeads').checked=book.opts.headers;set('dOrn',book.ornament);
+  $('oToc').checked=book.opts.toc;$('oRight').checked=book.opts.startRight;$('oFacing').checked=book.opts.facing!==false;$('oNums').checked=book.opts.nums;$('oHeads').checked=book.opts.headers;$('oIndex').checked=!!book.opts.pindex;set('dOrn',book.ornament);
 }
 function setTab(t){
   curTab=t;
@@ -1629,7 +1652,7 @@ function issues(){
   if(!poems.length)out.push({level:'r',text:'The book has no poems yet.'});
   if(missing.length)out.push({level:'r',text:`${missing.length} poem${missing.length>1?'s are':' is'} missing the poem text.`,ids:missing.map(p=>p.id)});
   if(PAGES.length>KDP_MAX_PAGES)out.push({level:'r',text:`The book has ${PAGES.length} pages. Amazon allows at most ${KDP_MAX_PAGES} for a paperback.`});
-  if(book.kind==='anthology'&&FORMS&&FORMS.length){const nf=poems.filter(p=>!formFor(p));if(nf.length)out.push({level:'y',text:`${nf.length} poem${nf.length>1?'s have':' has'} no matching signed release form.`,ids:nf.map(p=>p.id)});}
+  if(book.kind==='anthology'&&FORMS&&FORMS.length){const nf=poems.filter(p=>!formFor(p));if(nf.length)out.push({level:'r',text:`${nf.length} poem${nf.length>1?'s have':' has'} no signed release form. Every poem needs one before the book is printed.`,ids:nf.map(p=>p.id)});}
   const noName=poems.filter(p=>!p.author&&!p.username);if(noName.length&&book.kind==='anthology')out.push({level:'y',text:`${noName.length} poem${noName.length>1?'s have':' has'} no poet's name.`,ids:noName.map(p=>p.id)});
   const oneName=poems.filter(p=>p.author&&!/\s/.test(p.author.trim()));if(oneName.length&&book.kind==='anthology')out.push({level:'y',text:`${oneName.length} poet${oneName.length>1?'s have':' has'} only one name. You may want to ask for their full name.`,ids:oneName.map(p=>p.id)});
   const noLoc=poems.filter(p=>!p.location);if(noLoc.length&&book.kind==='anthology')out.push({level:'y',text:`${noLoc.length} poem${noLoc.length>1?'s are':' is'} missing where the poet lives.`,ids:noLoc.map(p=>p.id)});
@@ -1641,6 +1664,7 @@ function issues(){
   const dm=dupOf();
   if(dm.size)out.push({level:'r',text:`${dm.size} poems are in the book twice (or more). Remove the extra copies.`,ids:[...dm.keys()]});
   const past=poems.filter(p=>backlogMatch(p));if(past.length)out.push({level:'y',text:`${past.length} poem${past.length>1?'s look':' looks'} like ${past.length>1?'they were':'it was'} already printed in a past anthology.`,ids:past.map(p=>p.id)});
+  {const g=LAYOUT||geom(PAGES.length);const ll=poems.filter(p=>longLines(p,g)>0);if(ll.length)out.push({level:'y',text:`${ll.length} poem${ll.length>1?'s have':' has'} lines too long to fit across the page. They wrap onto a second line (that's how the past books did it too). Look them over.`,ids:ll.map(p=>p.id)});}
   const multi=poems.filter(p=>PAGES.filter(x=>x.id===p.id).length>1);
   if(multi.length)out.push({level:'i',text:`${multi.length} long poem${multi.length>1?'s run':' runs'} onto a second page. That's fine, just so you know.`,ids:multi.map(p=>p.id)});
   return out;
@@ -1661,6 +1685,7 @@ function renderPublish(){
   const pages=PAGES.length,cost=kdpPrintCost(g.tw,g.th,pages),spine=Math.max(KDP_MIN_PAGES,pages)*KDP_SPINE_MULT.white;
   $('publishView').innerHTML=`<div class="panel"><div class="pubgrid"><div>
     <button class="pubbtn primary" onclick="printBook()">Download the print book (PDF)<small>Upload this to Amazon KDP as your paperback's inside pages</small></button>
+    <button class="pubbtn" onclick="printProof()">Proof copy for review (PDF)<small>Marked “PROOF” on every page. Send it to Andy or the cabinet to look over</small></button>
     <button class="pubbtn" onclick="downloadEpub()">Download the Kindle ebook (EPUB)<small>For Kindle readers and phones</small></button>
     <button class="pubbtn" onclick="openCover()">Make the cover<small>Sized to this book's ${pages} pages automatically</small></button>
     <button class="pubbtn" style="border-color:#c9c5bd;color:#1d1d1f;font-size:16px" onclick="location.href='index.html'">Social media image &amp; other classic tools<small>Opens the classic formatter</small></button>
@@ -1763,7 +1788,49 @@ async function idbPut(store,key,val){const d=await idb();return new Promise((res
 async function idbGet(store,key){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(store,'readonly');const r=t.objectStore(store).get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function idbAll(store){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(store,'readonly');const r=t.objectStore(store).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error);});}
 let autosaveT=null;
-function scheduleAutosave(){clearTimeout(autosaveT);autosaveT=setTimeout(autosave,600);renderSaved&&book&&$('tbSaved')&&renderSaved();}
+// ── Automatic backups: a copy every 10 minutes of work, the last 12 kept on this computer ──
+const BK_EVERY=10*60*1000, BK_KEEP=12;
+function bkKey(id){return 'pbmBackups:'+id;}
+function bkList(id){try{return JSON.parse(localStorage.getItem(bkKey(id))||'[]');}catch(e){return [];}}
+function bkSave(force){
+  if(!book)return;const list=bkList(book.id),now=Date.now(),s=JSON.stringify(book);
+  if(!force&&list.length&&now-list[0].t<BK_EVERY)return;
+  if(list.length&&list[0].s===s)return;
+  list.unshift({t:now,n:book.items.filter(x=>x.kind==='poem').length,s});
+  while(list.length>BK_KEEP)list.pop();
+  for(;;){try{localStorage.setItem(bkKey(book.id),JSON.stringify(list));break;}catch(e){if(list.length<=1)break;list.pop();}}
+}
+function showBackups(){
+  if(!book)return;bkSave();const list=bkList(book.id);
+  const rows=list.map((b,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eee"><div style="flex:1"><b>${new Date(b.t).toLocaleString()}</b><br><span style="color:#666;font-size:13px">${b.n} poems</span></div><button class="btn" onclick="restoreBackup(${i})">Go back to this</button></div>`).join('')||'<p>No backups yet. One is made automatically every 10 minutes while you work.</p>';
+  dialog('Backups','A copy of this book is saved automatically every 10 minutes while you work. The last '+BK_KEEP+' are kept on this computer.',rows,`<button class="btn primary" onclick="this.closest('.scrim').remove()">Close</button>`);
+}
+function restoreBackup(i){const b=bkList(book.id)[i];if(!b)return;bkSave(true);
+  const nb=JSON.parse(b.s);document.querySelector('.scrim')&&document.querySelector('.scrim').remove();
+  book=nb;mcache.clear();changed();toast('Went back to the copy from '+new Date(b.t).toLocaleString()+'. Your copy from just before is in Backups too.',5000);}
+
+// ── Each poet's past appearances ──
+function pastAppearances(p){
+  if(!BACKLOG||!BACKLOG.length)return [];const c=pastPoet(p);if(!c)return [];
+  const u=norm(c.username),a=norm(c.author),by=new Map();
+  BACKLOG.forEach(b=>{const bu=norm(b.username),ba=norm(b.author);if((u&&(bu===u||ba===u))||(a&&ba===a)){const ed=String(b.source||'').replace(/^Neopoet Around the Globe,\s*/,'')||'earlier volume';by.set(ed,(by.get(ed)||0)+1);}});
+  const order=['First Edition','Special Edition','2nd Edition','Second Edition','3rd Edition','4th Edition'];
+  return [...by.entries()].sort((x,y)=>{const i=order.findIndex(o=>x[0].startsWith(o)),j=order.findIndex(o=>y[0].startsWith(o));return (i<0?99:i)-(j<0?99:j);});
+}
+// ── Lines that are too long to fit across the page ──
+function longLines(p,g){if(!hasText(p))return 0;return p.lines.filter(l=>rowsFor(l,g)>1).length;}
+// ── Proof copy for Andy and the cabinet to look over ──
+let PROOF_MODE=false;
+function printProof(){
+  paginate();const g=LAYOUT;PROOF_MODE=true;
+  $('pageSizeStyle').textContent=`@page{size:${g.tw}in ${g.th}in;margin:0}`;
+  $('printRoot').innerHTML=PAGES.map((p,i)=>pageHtml(p,i,g,false)).join('');
+  PROOF_MODE=false;
+  dialog('Proof copy for review','Every page is marked “PROOF” with today’s date, so nobody mistakes it for the final book.',
+    `<ol style="font-size:15px;line-height:1.7;margin:0;padding-left:20px"><li>A print window opens.</li><li>Choose <b>Save as PDF</b>.</li><li>Click <b>Save</b>, then email the PDF to Andy or the cabinet.</li></ol>`,
+    `<button class="btn" onclick="this.closest('.scrim').remove()">Cancel</button><button class="btn primary" onclick="this.closest('.scrim').remove();setTimeout(()=>window.print(),80)">Open the print window</button>`);
+}
+function scheduleAutosave(){bkSave();clearTimeout(autosaveT);autosaveT=setTimeout(autosave,600);renderSaved&&book&&$('tbSaved')&&renderSaved();}
 async function autosave(){
   if(!book)return;book.updated=new Date().toISOString();
   try{await idbPut(ST,book.id,{book:JSON.parse(JSON.stringify(book)),savedToFile,fileName:fileHandleName(),updated:book.updated});}catch(e){console.warn('autosave',e);}
@@ -1821,6 +1888,7 @@ function readOldState(){try{const s=JSON.parse(localStorage.getItem(OLD_STATE_KE
 function importOld(){const st=readOldState();if(!st)return;openBook(fromOldState(st),null);toast('Your book from the classic formatter is here. Click Save to keep it as a file.',5000);}
 
 function openBook(b,handle,fromFile){
+  setTimeout(()=>bkSave(true),0);
   if(b&&b.look==='neopoet'&&document.fonts&&document.fonts.load)Promise.all(['400 12pt Cormorant','700 12pt Cormorant','700 12pt "Cormorant SC"','400 12pt "Cormorant SC"'].map(f=>document.fonts.load(f).catch(()=>0))).then(()=>{if(book===b){mcache.clear();render();}});
   book=normalizeBook(b);fileHandle=handle||null;if(b._fileName)book._fileName=b._fileName;
   savedToFile=!!fromFile;selId=null;undoStack=[];redoStack=[];lastSnap=snap();mcache.clear();
