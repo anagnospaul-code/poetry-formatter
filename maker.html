@@ -496,6 +496,29 @@ Object.assign(ORN_LIB,{
 });
 // the first batch's groups
 for(const [k,c] of Object.entries({fleuron:'Flowers',fleuronpair:'Flowers',leafline:'Flowers',vine:'Flowers',laurel:'Greek',greekkey:'Greek',quill:'Writing',globe:'Neopoet',threestars:'Sky',asterism:'Sky',star:'Sky',diamondline:'Simple',dots:'Simple',doubleline:'Simple',ripples:'Simple',swash:'Fancy',scroll:'Fancy',heart:'Fancy'}))if(ORN_LIB[k])ORN_LIB[k].cat=c;
+// third batch: classic printers' ornaments
+const ALDINE=`<path d="M0 0 C-3 -4 -10 -7 -10 -12 C-10 -16 -5 -17 -1.5 -13.5 L0 -12 L1.5 -13.5 C5 -17 10 -16 10 -12 C10 -7 3 -4 0 0 Z" fill="currentColor"/><path d="M0 -12 C0 -16 -1 -20 -5 -21.5 C-9 -23 -12 -20 -10 -17.5 C-8.5 -15.8 -6 -17 -6.5 -18.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>`;
+const _cscroll=(m)=>`<g${m?' transform="translate(150 0) scale(-1 1)"':''}><path d="M66 11 C58 11 52 5 45 5 C39 5 36 9 38 12 C40 15 45 14 45 11 C45 9 42 8.5 41.5 10.5 M45 5 C40 2 30 3 26 8 C23 12 26 16 30 15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M30 15 C24 17 16 13 8 11" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/><ellipse cx="52" cy="14.5" rx="4.5" ry="1.6" transform="rotate(18 52 14.5)" fill="currentColor"/></g>`;
+const FLEUR=`<path d="M0 -10 C-3 -6 -3 -2 0 2 C3 -2 3 -6 0 -10Z" fill="currentColor"/><path d="M-1.2 1 C-4 -1 -8 -1 -9 -4 C-10 -7 -6.5 -8.5 -5 -6 C-4 -4.5 -5.5 -3.5 -6.3 -4.3 M1.2 1 C4 -1 8 -1 9 -4 C10 -7 6.5 -8.5 5 -6 C4 -4.5 5.5 -3.5 6.3 -4.3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M-5 3H5" stroke="currentColor" stroke-width="1.6"/><path d="M0 4 C-1.5 6 -3 7 -4.5 7.5 M0 4 C1.5 6 3 7 4.5 7.5 M0 4V8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>`;
+const QUAT=(x,y,r)=>`<g transform="translate(${x} ${y})">${[0,90,180,270].map(a=>`<ellipse cx="0" cy="${-r*.55}" rx="${r*.38}" ry="${r*.55}" transform="rotate(${a})" fill="currentColor"/>`).join('')}<circle r="${r*.28}" fill="#fff"/></g>`;
+Object.assign(ORN_LIB,{
+  swelled:{cat:'Classic',name:'Swelled rule',w:150,h:10,art:`<path d="M6 5 Q75 0.6 144 5 Q75 9.4 6 5Z" fill="currentColor"/>`},
+  oxford:{cat:'Classic',name:'Oxford rule',w:150,h:10,art:`<path d="M6 3.2H144" stroke="currentColor" stroke-width="2.2"/><path d="M6 7.6H144" stroke="currentColor" stroke-width=".7"/>`},
+  thinthick:{cat:'Classic',name:'Thin, thick, thin',w:150,h:12,art:`<path d="M6 2.5H144M6 9.5H144" stroke="currentColor" stroke-width=".6"/><path d="M6 6H144" stroke="currentColor" stroke-width="2"/>`},
+  aldine:{cat:'Classic',name:'Aldine leaf',w:60,h:26,art:`<g transform="translate(20 14) rotate(90)">${ALDINE}</g>`},
+  hederas:{cat:'Classic',name:'Hedera pair',w:110,h:26,art:`<g transform="translate(40 13) rotate(-90)">${ALDINE}</g><g transform="translate(70 13) rotate(90)">${ALDINE}</g><path d="${_star(55,13,2.6,4,1)}" fill="currentColor"/>`},
+  dinkus:{cat:'Classic',name:'Dinkus',w:80,h:14,art:[16,40,64].map(x=>`<path d="${_star(x,7,5,6,1.8)}" fill="currentColor"/>`).join('')},
+  tailpiece:{cat:'Classic',name:'Tailpiece',w:60,h:26,art:[[0,4],[1,3],[2,2],[3,1]].map(([row,n])=>[...Array(n)].map((_,i)=>`<path d="M${30-(n-1)*5+i*10} ${4+row*6-2.4}L${30-(n-1)*5+i*10+2.4} ${4+row*6}L${30-(n-1)*5+i*10} ${4+row*6+2.4}L${30-(n-1)*5+i*10-2.4} ${4+row*6}Z" fill="currentColor"/>`).join('')).join('')},
+  brace:{cat:'Classic',name:'Brace',w:150,h:14,art:`<path d="M8 3 C8 8 14 8 30 8 H64 C70 8 73 9 75 13 C77 9 80 8 86 8 H120 C136 8 142 8 142 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`},
+  cartouche:{cat:'Classic',name:'Cartouche',w:130,h:22,art:`<path d="M6 11H40M90 11H124" stroke="currentColor" stroke-width=".9"/><path d="M46 11 C46 4 52 3 65 3 C78 3 84 4 84 11 C84 18 78 19 65 19 C52 19 46 18 46 11Z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M40 11 C43 8 45 9 46 11 C45 13 43 14 40 11Z M90 11 C87 8 85 9 84 11 C85 13 87 14 90 11Z" fill="currentColor"/><path d="M65 6.5L69.5 11L65 15.5L60.5 11Z" fill="currentColor"/>`},
+  acanthus:{cat:'Classic',name:'Scrollwork',w:150,h:22,art:_cscroll(false)+_cscroll(true)+`<g transform="translate(75 11)"><path d="M0 -8 C-2.5 -4 -2.5 0 0 4 C2.5 0 2.5 -4 0 -8Z" fill="currentColor"/><circle cy="6.5" r="1.5" fill="currentColor"/></g>`},
+  fleurdelis:{cat:'Classic',name:'Fleur-de-lis',w:120,h:22,art:`<path d="M8 12H48M72 12H112" stroke="currentColor" stroke-width=".9"/><g transform="translate(60 11.5)">${FLEUR}</g>`},
+  crosspattee:{cat:'Classic',name:'Cross',w:120,h:22,art:`<path d="M8 11H48M72 11H112" stroke="currentColor" stroke-width=".9"/><path d="M57.5 3H62.5L61.2 8.8L67 7.5V14.5L61.2 13.2L62.5 19H57.5L58.8 13.2L53 14.5V7.5L58.8 8.8Z" fill="currentColor"/>`},
+  flowerrow:{cat:'Classic',name:"Printer's flowers",w:150,h:14,art:[...Array(9)].map((_,i)=>QUAT(11+i*16,7,6.4)).join('')+[...Array(8)].map((_,i)=>`<circle cx="${19+i*16}" cy="7" r="1.2" fill="currentColor"/>`).join('')},
+  lozenges:{cat:'Classic',name:'Three lozenges',w:150,h:14,art:`<path d="M6 7H54M96 7H144" stroke="currentColor" stroke-width=".9"/>${[61,75,89].map((x,i)=>`<path d="M${x} ${i===1?1:3}L${x+(i===1?5:3.6)} 7L${x} ${i===1?13:11}L${x-(i===1?5:3.6)} 7Z" fill="currentColor"/>`).join('')}`},
+  urn:{cat:'Classic',name:'Urn',w:120,h:24,art:`<path d="M8 13H48M72 13H112" stroke="currentColor" stroke-width=".9"/><path d="M60 1.5C61.5 1.5 62 3 60.8 3.8H59.2C58 3 58.5 1.5 60 1.5Z M53 5H67C67 6.5 66 7.5 65 8C66.5 10 67 13 65 16C63.5 18 62 18.5 62 19.5H64V21.5H56V19.5H58C58 18.5 56.5 18 55 16C53 13 53.5 10 55 8C54 7.5 53 6.5 53 5Z" fill="currentColor"/><path d="M55 8.5C51 8.5 50 12 53 13M65 8.5C69 8.5 70 12 67 13" fill="none" stroke="currentColor" stroke-width="1"/>`},
+  baroque:{cat:'Classic',name:'Baroque rosette',w:150,h:22,art:_cscroll(false)+_cscroll(true)+QUAT(75,11,10)},
+});
 // size the piece by its height on the page (inches)
 function ornPieceSvg(key,hIn,leftIn,topIn,widthIn){
   let w,h,art;
@@ -1074,7 +1097,7 @@ function ornPreview(k){
   if(CORNER_CAPS[k]){const svg=ruleCapsSvg(1.1,.3,CORNER_CAPS[k]);return `<div style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:1.1in;height:.36in;zoom:.62">${svg}</div>`;}
   return `<div style="position:absolute;top:5px;left:50%;transform:translateX(-50%);width:1.2in;height:.28in">${ornPieceSvg(k,.24,0,.02,1.2)}</div>`;
 }
-const ORN_GROUPS=['From the past books','Flowers','Greek','Writing','Sky','Fancy','Simple','Neopoet','Line corners','Your own'];
+const ORN_GROUPS=['From the past books','Classic','Flowers','Greek','Writing','Sky','Fancy','Simple','Neopoet','Line corners','Your own'];
 function ornGroup(k){if(k==='brackets')return 'From the past books';if(ORN_LIB[k])return ORN_LIB[k].cat||'Simple';if(k==='custom'||k==='none')return 'Your own';return 'Line corners';}
 function renderOrnGrid(){const el=$('ornGrid');if(!el||!book)return;
   const by=g=>ORNAMENTS.filter(([k])=>ornGroup(k)===g);
