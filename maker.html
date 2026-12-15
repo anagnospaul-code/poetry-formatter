@@ -458,6 +458,44 @@ const ORN_LIB={
   star:{name:'Star and lines',w:130,h:18,art:`<path d="M8 9H52M78 9H122" stroke="currentColor" stroke-width="1"/><path d="${_star(65,9,8,5,3.4)}" fill="currentColor"/>`},
   ripples:{name:'Little waves',w:90,h:12,art:`<path d="M4 6 Q11.5 0 19 6 T34 6 T49 6 T64 6 T79 6 T86 6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>`},
 };
+// second batch: more variety
+function _petals(cx,cy,n,r,rx,ry,rot){let o='';for(let i=0;i<n;i++){const a=rot+i*360/n,rr=a*Math.PI/180,x=cx+Math.cos(rr)*r,y=cy+Math.sin(rr)*r;o+=`<ellipse cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" rx="${rx}" ry="${ry}" transform="rotate(${a.toFixed(1)} ${x.toFixed(2)} ${y.toFixed(2)})" fill="currentColor"/>`;}return o;}
+function _branch(P0,P1,P2,n,len,wid,ang,dotEnd){let out=`<path d="M${P0} Q${P1} ${P2}" fill="none" stroke="currentColor" stroke-width="1"/>`;
+  for(let i=0;i<n;i++){const t=.12+i*(.8/(n-1||1)),mt=1-t;const x=mt*mt*P0[0]+2*mt*t*P1[0]+t*t*P2[0],y=mt*mt*P0[1]+2*mt*t*P1[1]+t*t*P2[1];
+    const dx=2*mt*(P1[0]-P0[0])+2*t*(P2[0]-P1[0]),dy=2*mt*(P1[1]-P0[1])+2*t*(P2[1]-P1[1]);const a=Math.atan2(dy,dx)*180/Math.PI;
+    const side=i%2?1:-1,aa=a+side*ang,r=aa*Math.PI/180,cx=x+Math.cos(r)*len*.5,cy=y+Math.sin(r)*len*.5;
+    out+=`<ellipse cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" rx="${len*.5}" ry="${wid}" transform="rotate(${aa.toFixed(1)} ${cx.toFixed(2)} ${cy.toFixed(2)})" fill="currentColor"/>`;
+    if(dotEnd&&i%3===1)out+=`<circle cx="${(x-Math.cos(r)*2.5).toFixed(2)}" cy="${(y-Math.sin(r)*2.5).toFixed(2)}" r="1.6" fill="currentColor"/>`;}
+  return out;}
+const H2=(x,l)=>`<path d="M${x-l} 11H${x-12}M${x+12} 11H${x+l}" stroke="currentColor" stroke-width="1"/>`;
+Object.assign(ORN_LIB,{
+  // flowers
+  rosette:{cat:'Flowers',name:'Rosette',w:120,h:22,art:H2(60,52)+_petals(60,11,8,5.2,3.6,1.9,0)+`<circle cx="60" cy="11" r="2.4" fill="#fff"/><circle cx="60" cy="11" r="1.2" fill="currentColor"/>`},
+  daisychain:{cat:'Flowers',name:'Daisy chain',w:140,h:16,art:[20,45,70,95,120].map(x=>_petals(x,8,6,3.2,2.6,1.3,90)+`<circle cx="${x}" cy="8" r="1.4" fill="currentColor"/>`).join('')+`<path d="M26 8H39M51 8H64M76 8H89M101 8H114" stroke="currentColor" stroke-width=".8"/>`},
+  tulip:{cat:'Flowers',name:'Tulip',w:120,h:24,art:H2(60,52)+`<path d="M60 22V12" stroke="currentColor" stroke-width="1.1"/><path d="M60 13 C54 13 53 7 54 3 C56 5 58 6 60 3 C62 6 64 5 66 3 C67 7 66 13 60 13Z" fill="currentColor"/><path d="M60 21 C56 20 53 17 52 14 C56 15 59 17 60 20 M60 21 C64 20 67 17 68 14 C64 15 61 17 60 20" fill="currentColor"/>`},
+  rosebud:{cat:'Flowers',name:'Rose sprig',w:150,h:22,art:_branch([10,14],[50,6],[75,11],5,7,2,50,false)+`<g transform="translate(150 0) scale(-1 1)">${_branch([10,14],[50,6],[75,11],5,7,2,50,false)}</g><circle cx="75" cy="11" r="4.6" fill="currentColor"/><path d="M72 10 C74 7 77 8 77.5 10.5 C76 12.5 73 12 74 9.5" fill="none" stroke="#fff" stroke-width=".9"/>`},
+  // Greek
+  olive:{cat:'Greek',name:'Olive branch',w:150,h:20,art:_branch([8,12],[60,2],[142,10],9,8,1.8,42,true)},
+  wavescroll:{cat:'Greek',name:'Greek wave',w:150,h:16,art:(()=>{let d='M4 14';for(let x=4;x<=124;x+=20)d+=` C${x+8} 14 ${x+14} 9 ${x+14} 5 C${x+14} 1.5 ${x+9} 1.5 ${x+9} 5 C${x+9} 7.5 ${x+12} 8 ${x+13} 6.5 M${x+14} 5 C${x+15} 11 ${x+18} 14 ${x+20} 14`;return `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M4 15.2H144" stroke="currentColor" stroke-width=".8"/>`;})()},
+  ionic:{cat:'Greek',name:'Ionic scroll',w:120,h:20,art:H2(60,52).replace(/M48 11H|M72 11H/g,m=>m.replace('48','40').replace('72','80'))+`<path d="M44 9 C44 4 50 3 51 7 C52 10 48 11 47 9 M76 9 C76 4 70 3 69 7 C68 10 72 11 73 9 M44 9 C46 14 52 15 60 15 C68 15 74 14 76 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M50 15V18H70V15" fill="none" stroke="currentColor" stroke-width="1"/>`},
+  amphora:{cat:'Greek',name:'Amphora',w:120,h:24,art:H2(60,52)+`<path d="M56 2H64V4C64 5 62.5 5.5 62.5 7C67 9 68 13 66 17C65 19.5 63 21 62 22H58C57 21 55 19.5 54 17C52 13 53 9 57.5 7C57.5 5.5 56 5 56 4Z" fill="currentColor"/><path d="M57 7.5C53 7 52 10 54 12M63 7.5C67 7 68 10 66 12" fill="none" stroke="currentColor" stroke-width="1"/>`},
+  // writing
+  inkwell:{cat:'Writing',name:'Inkwell and quill',w:120,h:24,art:H2(60,52)+`<path d="M53 22H67V16C67 14 65 13 63 13H57C55 13 53 14 53 16Z" fill="currentColor"/><rect x="57" y="11" width="6" height="2.4" fill="currentColor"/><path d="M60 12 C63 7 68 3 74 1 C72 5 68 9 63 11 Z" fill="currentColor"/>`},
+  openbook:{cat:'Writing',name:'Open book',w:120,h:22,art:H2(60,52)+`<path d="M60 7 C55 4 50 4 46 5V17C50 16 55 16 60 19 C65 16 70 16 74 17V5C70 4 65 4 60 7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M60 7V19M49 8.5C52 8 55 8.5 57 9.5M49 11.5C52 11 55 11.5 57 12.5M63 9.5C65 8.5 68 8 71 8.5M63 12.5C65 11.5 68 11 71 11.5" stroke="currentColor" stroke-width=".7"/>`},
+  feather:{cat:'Writing',name:'Feather',w:120,h:18,art:`<path d="M8 9H30M96 9H112" stroke="currentColor" stroke-width=".9"/><path d="M34 9 C46 3 66 2 90 5 C80 8 70 8.6 62 9 C70 10 80 11 90 13 C66 16 46 15 34 9Z" fill="currentColor"/><path d="M33 9H92" stroke="#fff" stroke-width=".7"/>`},
+  // sky
+  moonstar:{cat:'Sky',name:'Moon and star',w:120,h:22,art:H2(60,52)+`<circle cx="58" cy="11" r="8" fill="currentColor"/><circle cx="61.5" cy="9.5" r="6.6" fill="#fff"/><path d="${_star(63.5,11,3.2,5,1.3)}" fill="currentColor"/>`},
+  sun:{cat:'Sky',name:'Sun',w:120,h:24,art:H2(60,50)+`<circle cx="60" cy="12" r="4.5" fill="currentColor"/>`+Array.from({length:12},(_,i)=>{const a=i*30*Math.PI/180,r1=6.5,r2=i%2?9:10.5;return `<path d="M${(60+Math.cos(a)*r1).toFixed(2)} ${(12+Math.sin(a)*r1).toFixed(2)}L${(60+Math.cos(a)*r2).toFixed(2)} ${(12+Math.sin(a)*r2).toFixed(2)}" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>`;}).join('')},
+  compass:{cat:'Sky',name:'Compass star',w:120,h:24,art:H2(60,50)+`<path d="${_star(60,12,11,4,2.4)}" fill="currentColor"/><path d="${_star(60,12,6.5,4,1.6)}" fill="#fff" transform="rotate(45 60 12)"/><circle cx="60" cy="12" r="1.4" fill="currentColor"/>`},
+  // fancy dividers
+  flourish:{cat:'Fancy',name:'Flourish',w:150,h:22,art:`<path d="M75 11 C65 3 52 3 48 9 C45 14 52 17 56 13 C59 10 55 7 52 9 M48 11 C35 15 20 13 6 11 M75 11 C85 3 98 3 102 9 C105 14 98 17 94 13 C91 10 95 7 98 9 M102 11 C115 15 130 13 144 11" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M75 6L78 11L75 16L72 11Z" fill="currentColor"/>`},
+  artdeco:{cat:'Fancy',name:'Art deco fan',w:120,h:22,art:H2(60,50).replace(/M48 11H/,'M48 18H').replace(/M72 11H/,'M72 18H').replace(/ 11H/g,' 18H')+[...Array(7)].map((_,i)=>{const a=(-160+i*23.3)*Math.PI/180;return `<path d="M60 19L${(60+Math.cos(a)*14).toFixed(2)} ${(19+Math.sin(a)*14).toFixed(2)}" stroke="currentColor" stroke-width="1"/>`;}).join('')+`<path d="M46 19A14 14 0 0 1 74 19" fill="none" stroke="currentColor" stroke-width="1.2"/>`},
+  rope:{cat:'Fancy',name:'Twisted rope',w:150,h:12,art:(()=>{let o='';for(let x=10;x<=140;x+=6)o+=`<ellipse cx="${x}" cy="6" rx="4.6" ry="1.9" transform="rotate(-38 ${x} 6)" fill="none" stroke="currentColor" stroke-width="1.1"/>`;return o;})()},
+  chain:{cat:'Fancy',name:'Chain of diamonds',w:150,h:14,art:[...Array(9)].map((_,i)=>{const x=11+i*16;return i%2?`<path d="M${x} 3L${x+6} 7L${x} 11L${x-6} 7Z" fill="currentColor"/>`:`<path d="M${x} 3L${x+6} 7L${x} 11L${x-6} 7Z" fill="none" stroke="currentColor" stroke-width="1"/>`;}).join('')},
+  twohearts:{cat:'Fancy',name:'Two hearts',w:120,h:18,art:H2(60,52).replace(/M48 9|M48 11H/,'M44 11H').replace(/M72 11H/,'M76 11H')+[53,67].map(x=>`<path d="M${x} 16 C${x-7} 11 ${x-9} 7 ${x-7} 4 C${x-5} 1.5 ${x-1} 2 ${x} 5 C${x+1} 2 ${x+5} 1.5 ${x+7} 4 C${x+9} 7 ${x+7} 11 ${x} 16Z" fill="${x===53?'currentColor':'none'}" stroke="currentColor" stroke-width="1"/>`).join('')},
+});
+// the first batch's groups
+for(const [k,c] of Object.entries({fleuron:'Flowers',fleuronpair:'Flowers',leafline:'Flowers',vine:'Flowers',laurel:'Greek',greekkey:'Greek',quill:'Writing',globe:'Neopoet',threestars:'Sky',asterism:'Sky',star:'Sky',diamondline:'Simple',dots:'Simple',doubleline:'Simple',ripples:'Simple',swash:'Fancy',scroll:'Fancy',heart:'Fancy'}))if(ORN_LIB[k])ORN_LIB[k].cat=c;
 // size the piece by its height on the page (inches)
 function ornPieceSvg(key,hIn,leftIn,topIn,widthIn){
   let w,h,art;
@@ -1036,8 +1074,11 @@ function ornPreview(k){
   if(CORNER_CAPS[k]){const svg=ruleCapsSvg(1.1,.3,CORNER_CAPS[k]);return `<div style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:1.1in;height:.36in;zoom:.62">${svg}</div>`;}
   return `<div style="position:absolute;top:5px;left:50%;transform:translateX(-50%);width:1.2in;height:.28in">${ornPieceSvg(k,.24,0,.02,1.2)}</div>`;
 }
+const ORN_GROUPS=['From the past books','Flowers','Greek','Writing','Sky','Fancy','Simple','Neopoet','Line corners','Your own'];
+function ornGroup(k){if(k==='brackets')return 'From the past books';if(ORN_LIB[k])return ORN_LIB[k].cat||'Simple';if(k==='custom'||k==='none')return 'Your own';return 'Line corners';}
 function renderOrnGrid(){const el=$('ornGrid');if(!el||!book)return;
-  el.innerHTML=ORNAMENTS.map(([k,l])=>`<button type="button" role="option" aria-selected="${book.ornament===k}" class="${book.ornament===k?'on':''}" title="${esc(l)}" onclick="${k==='custom'&&!book.customOrn?"$('ornFile').click()":`setBook('ornament','${k}');renderOrnGrid()`}">${ornPreview(k)}<span>${esc(l)}</span></button>`).join('');}
+  const by=g=>ORNAMENTS.filter(([k])=>ornGroup(k)===g);
+  el.innerHTML=ORN_GROUPS.filter(g=>by(g).length).map(g=>`<div style="grid-column:1/-1;font-size:11.5px;font-weight:600;color:#1b2a4a;text-transform:uppercase;letter-spacing:.06em;margin:6px 0 0">${g}</div>`+by(g).map(([k,l])=>`<button type="button" role="option" aria-selected="${book.ornament===k}" class="${book.ornament===k?'on':''}" title="${esc(l)}" onclick="${k==='custom'&&!book.customOrn?"$('ornFile').click()":`setBook('ornament','${k}');renderOrnGrid()`}">${ornPreview(k)}<span>${esc(l)}</span></button>`).join('')).join('');}
 // your own ornament: any picture, shrunk to a sensible size and kept inside the book
 function uploadOrn(file){if(!file)return;const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{
     const max=900,sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*sc));c.height=Math.max(1,Math.round(img.naturalHeight*sc));
