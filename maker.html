@@ -377,6 +377,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button class="btn" onclick="$('ornFile').click()">Upload your own ornament…</button><input type="file" id="ornFile" accept="image/png,image/svg+xml,image/jpeg,image/webp" hidden onchange="uploadOrn(this.files[0]);this.value=''"></div>
           <div style="font-size:12px;color:#666;margin-top:6px;line-height:1.45">Want more? Free old printers' ornaments are on <a href="https://commons.wikimedia.org/wiki/Category:Printers%27_ornaments" target="_blank" rel="noopener">Wikimedia Commons</a> and <a href="https://openclipart.org/search/?query=ornament" target="_blank" rel="noopener">Openclipart</a>. Download one as a PNG with a see-through background, then upload it here.</div>
           <select id="dOrn" hidden onchange="setBook('ornament',this.value)"></select></div>
+        <div class="f" id="centerOrnBox"><span>Extra ornament on the line</span><div style="font-size:12px;color:#666;margin:2px 0 4px">Keeps your line and its corners, and adds this in the middle of the line, under every poem title.</div><div id="centerGrid" class="orngrid" role="listbox" aria-label="Extra ornament on the line"></div></div>
         <div style="font-size:12px;color:#666;line-height:1.4;max-width:240px">Drawn under every poem title, the contents heading and section titles.</div>
       </div>
     </div>
@@ -521,6 +522,18 @@ Object.assign(ORN_LIB,{
   urn:{cat:'Classic',name:'Urn',w:120,h:24,art:`<path d="M8 13H48M72 13H112" stroke="currentColor" stroke-width=".9"/><path d="M60 1.5C61.5 1.5 62 3 60.8 3.8H59.2C58 3 58.5 1.5 60 1.5Z M53 5H67C67 6.5 66 7.5 65 8C66.5 10 67 13 65 16C63.5 18 62 18.5 62 19.5H64V21.5H56V19.5H58C58 18.5 56.5 18 55 16C53 13 53.5 10 55 8C54 7.5 53 6.5 53 5Z" fill="currentColor"/><path d="M55 8.5C51 8.5 50 12 53 13M65 8.5C69 8.5 70 12 67 13" fill="none" stroke="currentColor" stroke-width="1"/>`},
   baroque:{cat:'Classic',name:'Baroque rosette',w:150,h:22,art:_cscroll(false)+_cscroll(true)+QUAT(75,11,10)},
 });
+// an extra ornament under the middle of a corner-style line (the line itself stays as it is).
+// Only the centre of each drawing is used, so ornaments with their own little lines don't double up.
+const ORN_CORE={rosette:[49.5,70.5],tulip:[50,70],amphora:[50,70],inkwell:[50,76],openbook:[44,76],moonstar:[48,70],sun:[46,74],compass:[47,73],heart:[50,70],twohearts:[44,76],star:[54,76],globe:[49,71],urn:[48,72],fleurdelis:[49,71],crosspattee:[51,69],cartouche:[40,90],quill:[44,86],lozenges:[54,96],diamondline:[60,90],leafline:[62,88],ionic:[42,78]};
+const CENTER_ORNS=['fleuron','fleuronpair','aldine','hederas','threestars','asterism','dinkus','dots','tailpiece',...Object.keys(ORN_CORE),'laurel','rosebud','baroque','flourish','swash'];
+function centerOrnHtml(colW){
+  const k=book.centerOrn;if(!k||!(k==='custom'?book.customOrn:ORN_LIB[k]))return '';
+  const h=.19;let inner;
+  if(k==='custom')inner=ornPieceSvg('custom',h,0,0,colW);
+  else{const o=ORN_LIB[k],c=ORN_CORE[k]||[0,o.w],vw=c[1]-c[0];let w=h*vw/o.h,hh=h;const max=colW*.5;if(w>max){hh=h*max/w;w=max;}
+    inner=`<svg class="orn" aria-hidden="true" viewBox="${c[0]} 0 ${vw} ${o.h}" style="position:absolute;left:${((colW-w)/2).toFixed(3)}in;top:${((h-hh)/2).toFixed(3)}in;width:${w.toFixed(3)}in;height:${hh.toFixed(3)}in;color:${ORN_INK};overflow:${ORN_CORE[k]?'hidden':'visible'};pointer-events:none">${o.art}</svg>`;}
+  return `<div style="position:relative;height:${h}in;margin-top:.05in">${inner}</div>`;
+}
 // size the piece by its height on the page (inches)
 function ornPieceSvg(key,hIn,leftIn,topIn,widthIn){
   let w,h,art;
@@ -692,7 +705,7 @@ function rowsFor(lineHtml,g,prose){
   mcache.set(key,r);return r;
 }
 function headerHeightIn(p,g){
-  const key='H|'+g.colW+'|'+g.fs+'|'+g.face+'|'+p.title+'|'+p.author+'|'+p.username+'|'+p.location+'|'+book.ornament;
+  const key='H|'+g.colW+'|'+g.fs+'|'+g.face+'|'+p.title+'|'+p.author+'|'+p.username+'|'+p.location+'|'+book.ornament+'|'+(book.centerOrn||'');
   if(mcache.has(key))return mcache.get(key);
   const m=measurer(g);
   m.innerHTML=poemHeaderHtml(p,g,false);
@@ -731,6 +744,7 @@ function poemHeaderHtml(p,g,editable){
       <div class="ptitle" data-f="title"${ce} style="font-size:${tpt.toFixed(2)}pt;line-height:${(lh*72).toFixed(2)}pt">${titleHtml}</div>
       ${orn_html}
     </div>
+    ${caps?centerOrnHtml(g.colW):''}
     ${isPiece(orn)&&(orn!=='custom'||book.customOrn)?`<div style="position:relative;height:.17in;margin-top:.07in">${ornPieceSvg(orn,.17,0,0,g.colW)}</div>`:''}
     <div class="byline" data-f="author"${ce} style="font-size:${(g.fs*(neo?1.17:.86)).toFixed(2)}pt;line-height:${(g.fs*(neo?1.25:1.2)).toFixed(2)}pt;margin-top:${(g.fs*.95/72).toFixed(3)}in">${esc(by)}</div>
     ${p.location?`<div class="loc" data-f="location"${ce} style="font-size:${(g.fs*(neo?1.17:.8)).toFixed(2)}pt;line-height:${(g.fs*(neo?1.25:1.15)).toFixed(2)}pt">${esc(p.location)}</div>`:''}
@@ -887,7 +901,7 @@ function pageHtml(p,idx,g,forScreen){
       const hIn=Math.max(.95,(spt/72)*2.0)+extra,contentH=slh+(piece?.13+pH-.02:0);o=secBoxSvg(g.colW,top-(hIn-contentH)/2,hIn);
       if(piece)o+=ornPieceSvg(book.ornament,pH,g.colW*.15,yb+.13,g.colW*.7);
     }
-    else if(CORNER_CAPS[book.ornament])o=ruleCapsSvg(g.colW,yb,CORNER_CAPS[book.ornament]);
+    else if(CORNER_CAPS[book.ornament])o=ruleCapsSvg(g.colW,yb,CORNER_CAPS[book.ornament])+(book.centerOrn?`<div style="position:absolute;left:0;width:${g.colW}in;top:${(yb+.14).toFixed(3)}in">${centerOrnHtml(g.colW)}</div>`:'');
     else if(isPiece(book.ornament))o=ornPieceSvg(book.ornament,.26,0,yb+.2,g.colW);
     body=area('',`<div style="position:absolute;left:0;top:${top.toFixed(3)}in;width:100%;text-align:center;font-size:${spt.toFixed(1)}pt;line-height:${(slh*72).toFixed(2)}pt"${editable?` contenteditable="true" data-sec="${p.id}"`:''}>${esc(p.title)}</div>${o}`);
   }else if(p.kind==='poem'){
@@ -1107,7 +1121,12 @@ function ornPreview(k){
 }
 const ORN_GROUPS=['From the past books','Classic','Flowers','Greek','Writing','Sky','Fancy','Simple','Neopoet','Line corners','Your own'];
 function ornGroup(k){if(k==='brackets')return 'From the past books';if(ORN_LIB[k])return ORN_LIB[k].cat||'Simple';if(k==='custom'||k==='none')return 'Your own';return 'Line corners';}
-function renderOrnGrid(){const el=$('ornGrid');if(!el||!book)return;
+function renderCenterGrid(){const el=$('centerGrid'),box=$('centerOrnBox');if(!el||!book)return;
+  box.style.display=CORNER_CAPS[book.ornament]?'':'none';if(!CORNER_CAPS[book.ornament])return;
+  const cur=book.centerOrn||'';
+  const opts=[['','None'],...CENTER_ORNS.filter(k=>ORN_LIB[k]).map(k=>[k,ORN_LIB[k].name]),...(book.customOrn?[['custom','Your own ornament']]:[])];
+  el.innerHTML=opts.map(([k,l])=>`<button type="button" role="option" aria-selected="${cur===k}" class="${cur===k?'on':''}" title="${esc(l)}" onclick="setBook('centerOrn','${k}');renderCenterGrid()">${k?`<div style="position:absolute;top:4px;left:50%;transform:translateX(-50%);width:1.2in;height:.28in;zoom:1.4">${centerOrnHtml(1.2).replace('margin-top:.05in','margin-top:0')}</div>`:'<div style="position:absolute;top:14px;left:0;right:0;text-align:center;font-size:12px;color:#999">none</div>'}<span>${esc(l)}</span></button>`).join('');}
+function renderOrnGrid(){const el=$('ornGrid');if(!el||!book)return;renderCenterGrid();
   const by=g=>ORNAMENTS.filter(([k])=>ornGroup(k)===g);
   el.innerHTML=ORN_GROUPS.filter(g=>by(g).length).map(g=>`<div style="grid-column:1/-1;font-size:11.5px;font-weight:600;color:#1b2a4a;text-transform:uppercase;letter-spacing:.06em;margin:6px 0 0">${g}</div>`+by(g).map(([k,l])=>`<button type="button" role="option" aria-selected="${book.ornament===k}" class="${book.ornament===k?'on':''}" title="${esc(l)}" onclick="${k==='custom'&&!book.customOrn?"$('ornFile').click()":`setBook('ornament','${k}');renderOrnGrid()`}">${ornPreview(k)}<span>${esc(l)}</span></button>`).join('')).join('');}
 // your own ornament: any picture, shrunk to a sensible size and kept inside the book
