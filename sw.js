@@ -1,4 +1,4 @@
-const CACHE = 'poetry-formatter-v43';
+const CACHE = 'poetry-formatter-v44';
 const CORE = ['index.html', 'maker.html', 'easycover.html', 'cover.html', 'merch.html', 'manifest.json', 'manifest-maker.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'lora-fonts.js', 'assets/globe-default.png', 'assets/neopoet-logo-white.png'];
 
 self.addEventListener('install', e => {
