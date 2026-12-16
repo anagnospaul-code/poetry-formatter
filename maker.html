@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Poetry Book Maker</title>
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest-maker.json">
 <script src="lora-fonts.js"></script>
 <style id="pageSizeStyle"></style>
 <style>
@@ -291,6 +291,7 @@ label.f input,label.f select,label.f textarea{margin-top:4px;color:var(--text)}
     <div class="bk" id="tbTitle">Book</div>
     <div class="saved" id="tbSaved"></div>
     <div style="flex:1"></div>
+    <button id="installBtn" hidden onclick="installApp()" title="Put the Book Maker on this computer as its own program">Install on this computer</button>
     <button onclick="showBackups()" title="Go back to an earlier copy">Backups</button>
     <button onclick="undo()" title="Undo (Ctrl+Z)">Undo</button>
     <button onclick="redo()" title="Redo (Ctrl+Y)">Redo</button>
@@ -2091,6 +2092,11 @@ async function showStart(){
 }
 
 window.addEventListener('beforeunload',e=>{if(book&&!savedToFile){autosave();}});
+// install as its own program (Chrome and Edge offer this)
+let INSTALL_EVT=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL_EVT=e;const b=$('installBtn');if(b)b.hidden=false;});
+window.addEventListener('appinstalled',()=>{INSTALL_EVT=null;const b=$('installBtn');if(b)b.hidden=true;toast('Installed. Look for Poetry Book Maker in your Start menu and on your desktop.',6000);});
+async function installApp(){if(!INSTALL_EVT){toast('In Chrome: click the little install icon at the right end of the address bar.',6000);return;}INSTALL_EVT.prompt();await INSTALL_EVT.userChoice.catch(()=>0);INSTALL_EVT=null;$('installBtn').hidden=true;}
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});});}
 (async function init(){
   await loadFonts();

@@ -1,5 +1,5 @@
-const CACHE = 'poetry-formatter-v42';
-const CORE = ['index.html', 'cover.html', 'merch.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'lora-fonts.js'];
+const CACHE = 'poetry-formatter-v43';
+const CORE = ['index.html', 'maker.html', 'easycover.html', 'cover.html', 'merch.html', 'manifest.json', 'manifest-maker.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'lora-fonts.js', 'assets/globe-default.png', 'assets/neopoet-logo-white.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)));
@@ -33,7 +33,9 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.match(e.request).then(cached => {
       const network = fetch(e.request).then(res => {
-        if (res.ok && e.request.url.startsWith(self.location.origin)) {
+        // keep our own files, plus the fonts and the PDF tool, so the program works offline
+        const keep = e.request.url.startsWith(self.location.origin) || /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//.test(e.request.url);
+        if (keep && (res.ok || res.type === 'opaque')) {
           const copy = res.clone();
           caches.open(CACHE).then(c => c.put(e.request, copy));
         }
